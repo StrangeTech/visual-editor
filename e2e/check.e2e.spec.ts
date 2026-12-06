@@ -61,7 +61,7 @@ async function check(...args: string[]): Promise<{ code: number; stderr: string;
 test.describe('check against the website template', () => {
   test.describe.configure({ timeout: 360_000 })
 
-  test("11: every page's fields by status, with --json", async ({ browserName }) => {
+  test("every page's fields by status, with --json", async ({ browserName }) => {
     test.skip(browserName !== 'chromium', 'runs the command line; no browser involved')
 
     const text = await check()
