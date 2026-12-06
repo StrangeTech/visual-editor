@@ -155,10 +155,6 @@ With the editor on, a crash inside it renders nothing and logs once, and Payload
 
 [Open an issue](https://github.com/StrangeTech/visual-editor/issues) to ask for something, or to tell us what you'd use it for.
 
-## This repo
-
-Issues and ideas come here. The editor is developed in our main workspace for now, and its code moves here after the beta. The built code ships in the npm package.
-
 ## Licence and credits
 
 MIT. The editor began as a fork of DigitalVantage's `@digitalvantage/payload-visual-editor`, itself a fork of what-digital's `payload-inline-visual-editor`. Automatic markup adapts the block mapper from Eugene Lominos's payload-canvas, and the section clipboard adapts Payload's own. All are MIT, and their copyright lines are in [LICENSE](LICENSE).

@@ -1,0 +1,368 @@
+/* Fields at panel width.
+
+   Payload lays its form out for a page-wide edit view: 60px gutters, rows split by percentage,
+   top-level groups that bleed into those gutters, and a checkbox row whose label can squash the box.
+   The editor shows the same form in two narrow columns, the panel and the field
+   popover, so these rules restyle Payload's field classes inside those two and nowhere else: Payload's own edit
+   views keep their look. Payload's CSS sits in @layer payload-default, so these unlayered rules win
+   without !important. Class names are pinned to @payloadcms/ui 3.x, like styles.css. */
+
+.pve-popover__body,
+.pve-panel__body,
+.pve-doc-drawer--panel {
+  /* A column narrower than this stacks under the one before it */
+  --pve-col-min: 150px;
+  --pve-col-gap: 12px;
+}
+
+/* The panel's own gutter, in place of Payload's 60px: its body pads the fields, so a full-width
+   tab or group doesn't bleed past it */
+.pve-panel__body {
+  --gutter-h: 0px;
+  --main-field-margin: 0px;
+}
+
+/* The popover has its own padding */
+.pve-popover__body {
+  --gutter-h: 0px;
+}
+
+/* ------------------------------------------------------------- labels and help */
+
+/* Labels sit above their inputs in the body face. The display face stays in the brand. */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .field-label {
+  color: var(--pve-dark);
+  font: 500 12.5px/1.3 var(--pve-ui);
+  letter-spacing: 0;
+  margin-bottom: 0;
+  padding-bottom: 6px;
+  text-transform: none;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .field-label .required {
+  color: var(--pve-accent);
+  font: inherit;
+  margin-left: 3px;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .field-description {
+  color: var(--pve-muted);
+  font: 400 11.5px/1.45 var(--pve-ui);
+  margin-top: 5px;
+  min-width: 0;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+/* ------------------------------------------------------------- inputs */
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) :is(input, textarea) {
+  border-radius: 2px;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) :is(input, textarea):focus {
+  background: white;
+  border-color: var(--pve-accent);
+  box-shadow: inset 0 0 0 0.5px var(--pve-accent);
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .field-type {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------- rows and groups */
+
+/* Each column keeps its share of the row until it would be narrower than --pve-col-min, then takes
+   the whole line: the clamp jumps from the share (less the gap) to 100% as the share drops past the
+   minimum plus the gap. A column on a line of its own grows to fill it. */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .row__fields {
+  column-gap: var(--pve-col-gap);
+  margin-inline: 0;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .row__fields > * {
+  flex: 1 1
+    clamp(
+      calc(var(--field-width, 100%) - var(--pve-col-gap)),
+      (var(--pve-col-min) + var(--pve-col-gap) - var(--field-width, 100%)) * 999,
+      100%
+    );
+  margin-inline: 0;
+  min-width: 0;
+}
+
+/* Groups lose the gutters Payload gives them to line up with a full-width form or a collapsible's
+   padding: every field in the column starts at the same edge */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .group-field {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .group-field--top-level {
+  border-bottom: 0;
+  border-top: 1px solid var(--pve-line);
+  padding: 14px 0 0;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .group-field--top-level:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Rows of an array or blocks field: Payload's 20px inset, twice over for a row inside a section,
+   costs a narrow column more than it gives */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .collapsible__content {
+  padding-inline: 12px;
+}
+
+/* ------------------------------------------------------------- checkbox */
+
+/* A 16px box on the label's first line, the help line under the label */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .checkbox-input {
+  align-items: start;
+  column-gap: 9px;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .checkbox-input__input {
+  border-radius: 2px;
+  height: 16px;
+  /* Centred on the label's first line: 12.5px at a line height of 1.3 */
+  margin-top: calc((12.5px * 1.3 - 16px) / 2);
+  width: 16px;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .checkbox-input__icon {
+  align-items: center;
+  display: flex;
+  inset: 0;
+  justify-content: center;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .checkbox-input__icon svg {
+  height: 14px;
+  width: 14px;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .checkbox-input label.field-label {
+  padding: 0;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .field-type.checkbox .field-description {
+  margin-top: 3px;
+  padding-left: 25px;
+}
+
+/* ------------------------------------------------------------- arrays */
+
+/* "Collapse All" and "Show All" stay on one line each, with room between them */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .array-field__header-action,
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .blocks-field__header-action {
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------- link fields */
+
+/* The kit's link field: one column in the order a client reads it. How it goes (a switch), where
+   (the page or address, with "Goes to …" straight under it), its words, then a new tab. Payload's
+   rows inside it flatten so the fields can be ordered; the link preview is the group's last child,
+   which marks a link group. */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .group-field:has(> .strange-kit-link-preview) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Payload renders a block of fields only once its box is in view (RenderIfInViewport), so a block
+   flattens after its fields are there, never before: with no box it would never render them. */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  > .group-field__wrap,
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  > .group-field__wrap
+  > .render-fields:has(> *),
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  > .group-field__wrap
+  > .render-fields
+  > .row,
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  > .group-field__wrap
+  > .render-fields
+  > .row
+  > .row__fields:has(> *) {
+  display: contents;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .field-type {
+  /* The config's align-self (newTab sits at the row's foot) is an inline style */
+  align-self: stretch !important;
+  flex: none;
+  margin: 0;
+  order: 4;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .group-field__header {
+  margin: 0;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .field-type.radio-group {
+  order: 1;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  :is(.field-type.relationship, .field-type.text:has(input[name$='.url'])) {
+  order: 2;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  > .strange-kit-link-preview {
+  /* Straight under the picker */
+  margin-top: -8px;
+  order: 3;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .field-type.checkbox {
+  order: 5;
+}
+
+/* Link type: a two-way switch in place of two radios */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .radio-group--group {
+  background: var(--pve-line);
+  border-radius: 4px;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 2px;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .radio-group--group
+  > li {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .radio-group--group
+  label {
+  display: flex;
+  width: 100%;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .radio-input {
+  border-radius: var(--pve-r);
+  color: var(--pve-muted);
+  justify-content: center;
+  margin: 0;
+  min-height: 30px;
+  padding: 5px 8px;
+  text-align: center;
+  transition:
+    background-color 120ms linear,
+    color 120ms linear;
+  width: 100%;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .radio-input__label {
+  font: 500 12.5px/1.3 var(--pve-ui);
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+  padding: 0;
+  /* At the panel's width the longer option wraps rather than run past its half */
+  white-space: normal;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .radio-input__styled-radio {
+  display: none;
+}
+
+/* Payload's hidden radio would sit over the words once its circle goes: the whole option is the
+   label, so the input stays for the keyboard and lets clicks through to it */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .radio-input
+  input[type='radio'] {
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .radio-input--is-selected {
+  background: white;
+  box-shadow:
+    0 0 0 1px var(--pve-line),
+    0 1px 2px rgb(0 0 0 / 8%);
+  color: var(--pve-dark);
+}
+
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+  .group-field:has(> .strange-kit-link-preview)
+  .radio-input:has(input:focus-visible) {
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--pve-accent) 55%, transparent);
+}
+
+@media (hover: hover) {
+  :is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel)
+    .group-field:has(> .strange-kit-link-preview)
+    .radio-input:not(.radio-input--is-selected):hover {
+    color: var(--pve-dark);
+  }
+}
+
+/* The chosen page in the picker, with room between its name and the edit icon */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .relationship--single-value__label-text {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+/* "Goes to /studio": the address quieter than the name in the picker above it */
+:is(.pve-popover__body, .pve-panel__body, .pve-doc-drawer--panel) .strange-kit-link-preview {
+  color: var(--pve-muted);
+  font: 400 11.5px/1.45 var(--pve-ui);
+}
+
+/* ------------------------------------------------- a wrapper round a server-rendered editor */
+
+/* A group, row, collapsible or tab holding a rich-text field whose editor comes from the server is
+   drawn by the editor, not Payload (ServerRenderedField): its label over its fields, in one column */
+.pve-server-wrapper,
+.pve-server-wrapper__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-field, 16px);
+}
+
+.pve-server-wrapper__label {
+  font-weight: 600;
+}
