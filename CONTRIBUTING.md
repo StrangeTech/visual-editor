@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports and ideas go through the [issue forms](https://github.com/StrangeTech/visual-editor/issues/new/choose). This guide covers changes to the code.
+Bug reports and ideas go through the [issue forms](https://github.com/StrangeTech/visual-editor/issues/new/choose). This guide covers changes to the code. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each part of the editor works.
 
 ## What you need
 
