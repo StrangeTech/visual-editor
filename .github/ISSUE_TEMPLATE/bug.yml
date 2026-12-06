@@ -1,0 +1,36 @@
+name: Something's broken
+description: The editor does something wrong, or nothing at all.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. A screenshot or a short recording helps.
+    validations:
+      required: true
+  - type: input
+    id: editor
+    attributes:
+      label: Visual editor version
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: payload
+    attributes:
+      label: Payload, Next and React versions
+      placeholder: "payload 3.94.2, next 16.4.6, react 19.2.9"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      placeholder: "Chrome 143 on macOS"
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of visual-editor check (optional)
+      description: "`pnpm exec visual-editor check --url <your site> --email <you>`, with anything private removed."
+      render: text
