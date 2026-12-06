@@ -1,0 +1,7 @@
+node_modules
+dist
+.fixtures
+test-results
+playwright-report
+*.tgz
+.env

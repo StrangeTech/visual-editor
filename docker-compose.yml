@@ -1,0 +1,24 @@
+# Local Postgres for the website template fixture. The data lives in the named volume, so
+# `docker compose down` keeps it. The project name fixes the container's name,
+# visual-editor-postgres-1, which the fixture script runs psql in.
+name: visual-editor
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5435}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres-data:

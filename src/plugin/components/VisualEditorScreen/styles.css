@@ -1,0 +1,1682 @@
+/* Dedicated-view shell: the stock edit view rendered bare, with the document header hidden,
+   Payload's own form kept for its state but not shown, the editor's panel on the left and the live
+   preview window filling the rest. Class names of restyled Payload internals
+   are pinned to @payloadcms/ui 3.x — treat breakage like payload-internals.ts.
+
+   Colours come from the kit's brand roles (--brand-role-*), never a brand value
+   of our own; Payload's theme stands in where a role is missing. The accent marks
+   the selection only: the selected section's entry and number, its outline and tags. */
+
+/* The editor's tokens, in the shell and in the drawers it opens (portalled outside it) */
+.pve-shell,
+.pve-doc-drawer {
+  --pve-light: var(--brand-role-light, var(--theme-elevation-0));
+  --pve-dark: var(--brand-role-dark, var(--theme-elevation-1000));
+  --pve-accent: var(--brand-role-accent, var(--theme-success-500));
+  --pve-on-accent: var(--brand-role-on-accent, var(--theme-elevation-0));
+  /* Broken fields only: Payload's own error colour, which its form uses for the same fields */
+  --pve-error: var(--theme-error-500);
+  --pve-chrome: color-mix(in oklab, var(--pve-light) 38%, white);
+  --pve-paper: color-mix(in oklab, var(--pve-light) 18%, white);
+  --pve-line: color-mix(in oklab, var(--pve-dark) 15%, transparent);
+  --pve-line-strong: color-mix(in oklab, var(--pve-dark) 30%, transparent);
+  --pve-ink-scale: oklch(from var(--pve-dark) min(l, 0.24) min(c, 0.035) h);
+  --pve-muted: color-mix(in oklab, var(--pve-ink-scale) 74%, white);
+  --pve-ground: color-mix(in oklab, var(--pve-light), var(--pve-dark) 9%);
+  --pve-halo: color-mix(in oklab, var(--pve-light) 85%, white);
+  --pve-on-line: color-mix(in oklab, var(--pve-on-accent) 24%, transparent);
+  --pve-press: color-mix(in oklab, var(--pve-on-accent) 15%, transparent);
+  --pve-r: 3px;
+  --pve-ui: var(--font-body, ui-sans-serif, system-ui, sans-serif);
+  --pve-mono: var(--font-mono, ui-monospace, monospace);
+  --pve-display: var(--font-display, var(--pve-ui));
+  --pve-bar-h: 52px;
+  /* The panel */
+  --pve-panel-width: 380px;
+}
+
+.pve-shell {
+  background: var(--pve-ground);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: clip;
+}
+
+.pve-shell .doc-header {
+  display: none;
+}
+
+/* Live preview is forced on by the controller — the stock toggler would only
+   let editors strand themselves in a half-broken layout. */
+.pve-shell #live-preview-toggler {
+  display: none;
+}
+
+.pve-shell .collection-edit {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pve-shell .collection-edit__main-wrapper {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Payload's own form stays mounted, so its state and its fields' effects run as ever; the panel
+   shows the fields. It shows only in the panel's place when the controller has crashed. */
+.pve-shell .collection-edit__main {
+  display: none;
+}
+
+.pve-shell--form-shown .collection-edit__main {
+  display: block;
+  flex: 0 0 var(--pve-panel-width);
+  max-height: calc(100vh - var(--pve-bar-h));
+  max-width: var(--pve-panel-width);
+  overflow-y: auto;
+}
+
+/* Two classes on the shell, so this outranks the page's offset right of the panel further down */
+.pve-shell.pve-shell--form-shown .live-preview-window {
+  margin-left: 0;
+}
+
+/* ---------------------------------------------------------------- top bar */
+
+/* Fixed slots, as the design draws them. Left: Pages, the title, the status. Centre: the
+   sizes. Right: Undo, Redo, Preview, Publish with its count, More. Payload's wrappers flatten so
+   every item can be ordered, and only the title gives way when the row is short. */
+.pve-shell .doc-controls {
+  /* The kit draws its status and Publish in their compact form here (kit status/compact.ts) */
+  --strange-kit-status-form: compact;
+  background: var(--pve-chrome);
+  border-bottom: 1px solid var(--pve-line-strong);
+  box-sizing: border-box;
+  height: var(--pve-bar-h);
+  padding: 0 12px;
+  position: relative;
+  z-index: 30;
+}
+
+.pve-shell .doc-controls__divider {
+  display: none;
+}
+
+.pve-shell .doc-controls__wrapper {
+  align-items: center;
+  color: var(--pve-dark);
+  display: flex;
+  font-family: var(--pve-ui);
+  font-size: 13px;
+  gap: 10px;
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.pve-shell .doc-controls__content,
+.pve-shell .doc-controls__meta,
+.pve-shell .doc-controls__controls-wrapper,
+.pve-shell .doc-controls__controls,
+.pve-shell .pve-chrome {
+  display: contents;
+}
+
+/* Last modified, created and the autosave line: the status says what matters. What changed is
+   in the status's menu, and Payload's own menu holds nothing the editor needs. Publish's schedule
+   menu stays in the standard edit view: Payload's caret for it has no name (axe button-name). */
+.pve-shell .doc-controls__list-item:not(.doc-controls__status),
+.pve-shell .strange-kit-changes__popup,
+.pve-shell .doc-controls__popup,
+.pve-shell #action-save-popup,
+.pve-shell .live-preview-toolbar {
+  display: none;
+}
+
+.pve-shell .pve-bar__exit {
+  order: 10;
+}
+.pve-shell .pve-bar__sep {
+  order: 11;
+}
+.pve-shell .pve-bar__title {
+  order: 20;
+}
+.pve-shell .doc-controls__status {
+  list-style: none;
+  order: 30;
+}
+.pve-shell .pve-draft-warning {
+  order: 35;
+}
+/* Free room splits evenly either side of the sizes */
+.pve-shell .doc-controls__controls > [role='group'] {
+  margin-left: auto;
+  order: 50;
+}
+.pve-shell .pve-bar__undo {
+  margin-left: auto;
+  order: 70;
+}
+.pve-shell .pve-bar__redo {
+  margin-left: -6px;
+  order: 71;
+}
+.pve-shell .pve-bar__sep--end {
+  order: 72;
+}
+.pve-shell #preview-button {
+  order: 80;
+}
+.pve-shell .form-submit {
+  order: 90;
+}
+.pve-shell .pve-bar__more {
+  order: 95;
+}
+
+.pve-shell .pve-bar__exit,
+.pve-shell #preview-button {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--pve-r);
+  color: var(--pve-dark);
+  cursor: pointer;
+  display: flex;
+  font: 500 13px var(--pve-ui);
+  gap: 6px;
+  height: 32px;
+  padding: 0 6px;
+  text-decoration: none;
+}
+
+.pve-shell .pve-bar__exit {
+  margin-left: -6px;
+}
+
+.pve-shell .pve-bar__sep {
+  align-self: center;
+  background: var(--pve-line-strong);
+  flex: none;
+  height: 22px;
+  width: 1px;
+}
+
+.pve-shell .pve-bar__title {
+  /* The display face stays in the brand, out of the editor's chrome */
+  font: 600 14px var(--pve-ui);
+  max-width: 22rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The kit's compact status: one button opening what changed */
+.pve-shell .strange-kit-status {
+  align-items: center;
+  display: flex;
+}
+.pve-shell .strange-kit-status__trigger {
+  color: var(--pve-dark);
+  font: 500 13px var(--pve-ui);
+}
+.pve-shell .strange-kit-status__trigger:hover,
+.pve-shell .popup--active .strange-kit-status__trigger {
+  background: color-mix(in oklab, var(--pve-dark) 7%, transparent);
+}
+.pve-shell .strange-kit-status__muted {
+  color: var(--pve-muted);
+}
+
+/* The kit's preview sizes, as one switch with icons */
+.pve-shell .doc-controls__controls > [role='group'] {
+  background: color-mix(in oklab, var(--pve-dark) 7%, transparent);
+  border-radius: 6px;
+  display: flex;
+  gap: 2px !important;
+  padding: 3px;
+}
+.pve-shell .doc-controls__controls > [role='group'] .btn {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  color: var(--pve-muted);
+  display: flex;
+  font: 400 13px var(--pve-ui);
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+}
+.pve-shell .doc-controls__controls > [role='group'] .btn .btn__content {
+  align-items: center;
+  display: flex;
+  padding: 0;
+}
+.pve-shell .doc-controls__controls > [role='group'] .btn .btn__label {
+  font: inherit;
+}
+.pve-shell .doc-controls__controls > [role='group'] .btn::before {
+  background: currentColor;
+  content: '';
+  flex: none;
+  height: 15px;
+  margin-right: 6px;
+  mask: var(--pve-size-icon) center / contain no-repeat;
+  width: 15px;
+}
+.pve-shell .doc-controls__controls > [role='group'] .btn:nth-of-type(1) {
+  --pve-size-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='4' width='19' height='12.5' rx='1.5'/%3E%3Cpath d='M8.5 20h7M12 16.5V20'/%3E%3C/svg%3E");
+}
+.pve-shell .doc-controls__controls > [role='group'] .btn:nth-of-type(2) {
+  --pve-size-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='2.5' width='14' height='19' rx='1.5'/%3E%3Cpath d='M11 18.5h2'/%3E%3C/svg%3E");
+}
+.pve-shell .doc-controls__controls > [role='group'] .btn:nth-of-type(3) {
+  --pve-size-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='2.5' width='10' height='19' rx='1.5'/%3E%3Cpath d='M11 18.5h2'/%3E%3C/svg%3E");
+}
+.pve-shell .doc-controls__controls > [role='group'] .btn[aria-pressed='true'] {
+  background: var(--pve-paper);
+  box-shadow: 0 0 0 1px var(--pve-line);
+  color: var(--pve-dark);
+  font-weight: 500;
+}
+
+/* Undo and Redo, and More: square icon buttons */
+.pve-shell .pve-bar__history,
+.pve-shell .pve-bar__more .popup-button {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--pve-r);
+  color: var(--pve-dark);
+  cursor: pointer;
+  display: flex;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  width: 32px;
+}
+.pve-shell .pve-bar__history:disabled {
+  color: var(--pve-muted);
+  cursor: default;
+  opacity: 0.55;
+}
+.pve-shell .pve-bar__more .popup__trigger-wrap {
+  align-items: center;
+  display: flex;
+}
+@media (hover: hover) {
+  .pve-shell .pve-bar__history:not(:disabled):hover,
+  .pve-shell .pve-bar__more .popup-button:hover,
+  .pve-shell .pve-bar__exit:hover,
+  .pve-shell #preview-button:hover {
+    background: color-mix(in oklab, var(--pve-dark) 7%, transparent);
+  }
+}
+
+/* Payload's Preview link, with its name as words beside an eye */
+.pve-shell #preview-button {
+  box-sizing: border-box;
+  width: auto;
+}
+.pve-shell #preview-button svg {
+  display: none;
+}
+.pve-shell #preview-button::before {
+  background: currentColor;
+  content: '';
+  flex: none;
+  height: 17px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  width: 17px;
+}
+.pve-shell #preview-button::after {
+  content: attr(title);
+}
+
+/* Publish is dark, never the accent */
+.pve-shell .form-submit,
+.pve-shell .form-submit > div {
+  align-items: center;
+  background: none !important;
+  border: 0;
+  box-shadow: none;
+  display: flex;
+}
+.pve-shell .doc-controls .form-submit .btn,
+.pve-shell .doc-controls .form-submit .btn--style-primary .btn,
+.pve-shell .doc-controls .form-submit .btn--style-primary.btn--disabled .btn {
+  /* Payload's own disabled grey would otherwise win */
+  background: var(--pve-dark) !important;
+  border: 0;
+  border-radius: var(--pve-r);
+  box-shadow: none;
+  color: var(--pve-light) !important;
+  font: 600 13px var(--pve-ui);
+  height: 32px;
+  margin: 0;
+  padding: 0 14px;
+}
+.pve-shell .form-submit .btn--disabled .btn,
+.pve-shell .form-submit .btn.btn--disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.pve-shell .doc-controls a:focus-visible,
+.pve-shell .doc-controls button:focus-visible,
+.pve-shell .doc-controls .btn:focus-visible {
+  outline: 2px solid var(--pve-dark);
+  outline-offset: 2px;
+}
+
+/* The More menu renders at the end of the document, outside the shell, so it uses Payload's
+   theme like the popups around it */
+.pve-more-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+}
+.pve-more-menu__item {
+  align-items: center;
+  border-radius: 3px;
+  color: var(--theme-text);
+  display: flex;
+  font-size: 13px;
+  gap: 10px;
+  padding: 7px 8px;
+  text-decoration: none;
+}
+.pve-more-menu__item:hover,
+.pve-more-menu__item:focus-visible {
+  background: var(--theme-elevation-100);
+}
+.pve-more-menu__locale {
+  border-top: 1px solid var(--theme-elevation-100);
+  margin-top: 4px;
+  padding: 8px 8px 4px;
+}
+
+/* Words for screen readers and speech input where the bar shows only an icon */
+.pve-visually-hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* ------------------------------------------------------------- the page */
+
+.pve-shell .live-preview-window {
+  background: var(--pve-ground);
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+/* The page sits right of the panel, never under it */
+.pve-shell .live-preview-window {
+  margin-left: var(--pve-panel-width);
+}
+
+/* clip, not hidden: a scrollIntoView inside the page must not scroll the pane and shift the page */
+.pve-shell .live-preview-window__main,
+.pve-shell .live-preview-window__wrapper,
+.pve-shell .collection-edit__main-wrapper {
+  overflow: clip;
+}
+
+.pve-shell .live-preview-window__main {
+  padding: 20px 20px 0 !important;
+}
+
+/* A preview narrower than its pane (tablet, phone) leaves room for its size above it */
+.pve-shell .live-preview-window[data-pve-narrow] .live-preview-window__main {
+  padding-top: 23px !important;
+}
+
+/* The page fills the pane's height (Payload sizes it to the preview size's) */
+.pve-shell .live-preview-window__main div:has(> .iframe-loader__container) {
+  height: var(--pve-frame-h, 100%) !important;
+}
+
+.pve-shell .iframe-loader__container {
+  box-shadow:
+    0 0 0 1px var(--pve-line),
+    0 24px 60px -28px rgb(0 0 0 / 45%);
+}
+
+.pve-frame-label {
+  color: var(--pve-dark);
+  font: 400 10.5px/1 var(--pve-mono);
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  position: fixed;
+  text-transform: uppercase;
+  z-index: 15;
+}
+
+/* ---------------------------------------------------------------- panel */
+
+/* The editor's one panel: 380px on the left, under the bar, always open. Each
+   level has a head that stays put and a body that scrolls. */
+.pve-panel {
+  background: var(--pve-chrome);
+  border-right: 1px solid var(--pve-line-strong);
+  bottom: 0;
+  box-sizing: border-box;
+  color: var(--pve-dark);
+  display: flex;
+  flex-direction: column;
+  font: 13px/1.35 var(--pve-ui);
+  left: 0;
+  position: fixed;
+  top: var(--pve-bar-h);
+  /* It renders inside the bar's row, which keeps to one line */
+  white-space: normal;
+  width: var(--pve-panel-width);
+  z-index: 20;
+}
+
+.pve-panel button {
+  font: inherit;
+}
+
+.pve-panel__level {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pve-panel__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.pve-panel:focus {
+  outline: none;
+}
+
+.pve-panel :is(button, a):focus-visible {
+  outline: 2px solid var(--pve-dark);
+  outline-offset: -2px;
+}
+
+/* A level opened by a pointer: its first field takes focus without the keyboard's ring */
+.pve-panel[data-pve-quiet-focus] :is(input, textarea, select, [contenteditable='true']):focus {
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.pve-panel__subtitle {
+  color: var(--pve-muted);
+  font-size: 12.5px;
+  margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The page level */
+.pve-panel__page-head {
+  border-bottom: 1px solid var(--pve-line);
+  flex: none;
+  padding: 18px 16px 16px;
+}
+
+.pve-panel__page-title {
+  font: 600 16px/1.3 var(--pve-ui);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pve-panel__issues {
+  background: var(--pve-paper);
+  border-bottom: 1px solid var(--pve-line-strong);
+  padding: 10px 16px 2px;
+}
+
+.pve-panel__settings,
+.pve-panel__entry {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--pve-r);
+  box-sizing: border-box;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  text-align: left;
+  width: 100%;
+}
+
+.pve-panel__settings {
+  border-bottom: 1px solid var(--pve-line);
+  border-radius: 0;
+  padding: 14px 16px;
+}
+
+.pve-panel__entry-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pve-panel__entry-title {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pve-panel__entry-words small {
+  color: var(--pve-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pve-panel__chevron {
+  color: var(--pve-muted);
+}
+
+/* Two small group headings keep C's mono */
+.pve-panel__group-label {
+  color: var(--pve-muted);
+  display: flex;
+  font: 400 10.5px/1 var(--pve-mono);
+  justify-content: space-between;
+  letter-spacing: 0.08em;
+  padding: 18px 16px 8px;
+  text-transform: uppercase;
+}
+
+.pve-panel__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px;
+}
+
+.pve-panel__entry {
+  border: 1px solid transparent;
+  min-height: 48px;
+  padding: 7px 8px 7px 10px;
+}
+
+.pve-panel__entry .pve-num {
+  color: var(--pve-muted);
+  flex: none;
+  width: 18px;
+}
+
+.pve-panel__entry[aria-current='true'] {
+  background: color-mix(in oklab, var(--pve-accent) 9%, transparent);
+  border-color: color-mix(in oklab, var(--pve-accent) 45%, transparent);
+}
+
+.pve-panel__entry[aria-current='true'] .pve-num {
+  color: var(--pve-accent);
+}
+
+@media (hover: hover) {
+  .pve-panel__entry:hover,
+  .pve-panel__settings:hover {
+    background: color-mix(in oklab, var(--pve-dark) 5%, transparent);
+  }
+}
+
+.pve-panel__add {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--pve-dark);
+  cursor: pointer;
+  display: flex;
+  font-weight: 500;
+  gap: 8px;
+  margin: 8px 8px 24px;
+  padding: 8px 10px;
+}
+
+@media (hover: hover) {
+  .pve-panel__add:hover {
+    background: color-mix(in oklab, var(--pve-dark) 5%, transparent);
+  }
+}
+
+/* One Add section per gap: a strip on each boundary between entries. Its button shows for
+   the gap the pointer is on, here or on the page */
+.pve-panel__list > li {
+  position: relative;
+}
+
+.pve-panel__gap {
+  bottom: -7px;
+  height: 14px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  z-index: 1;
+}
+
+.pve-panel__gap-add {
+  align-items: center;
+  background: var(--pve-accent);
+  border: 0;
+  border-radius: var(--pve-r);
+  box-shadow: 0 0 0 2px var(--pve-halo);
+  color: var(--pve-on-accent);
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 500;
+  gap: 6px;
+  height: 24px;
+  left: 50%;
+  padding: 0 10px 0 8px;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
+/* With a copy held, Add section and Paste share the gap, side by side */
+.pve-panel__gap-pair {
+  display: flex;
+  gap: 6px;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.pve-panel__gap-pair .pve-panel__gap-add {
+  position: static;
+  transform: none;
+}
+
+/* Add section and Paste at the end of the list, on one row */
+.pve-panel__adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 8px 24px;
+}
+
+.pve-panel__adds .pve-panel__add {
+  margin: 0;
+}
+
+.pve-panel .pve-panel__gap-add:focus-visible {
+  outline: 2px solid var(--pve-dark);
+  outline-offset: 2px;
+}
+
+/* Moving a section: the drop line between entries, the same one the page draws, and the
+   section on its way faded in place */
+.pve-panel__drop {
+  border-top: 3px solid var(--pve-accent);
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  z-index: 2;
+}
+
+.pve-panel__drop--above {
+  top: -1.5px;
+}
+
+.pve-panel__drop--below {
+  bottom: -1.5px;
+}
+
+.pve-panel__drop::before {
+  background: var(--pve-accent);
+  border-radius: 50%;
+  content: '';
+  height: 9px;
+  left: -4px;
+  position: absolute;
+  top: -6px;
+  width: 9px;
+}
+
+.pve-panel__list[data-pve-moving] {
+  user-select: none;
+}
+
+.pve-panel__entry[data-pve-moving-entry] {
+  opacity: 0.45;
+}
+
+/* Where a moving section is going. Always in the tree, so a screen reader hears each change */
+.pve-panel__foot {
+  border-top: 1px solid var(--pve-line);
+  color: var(--pve-dark);
+  flex: none;
+  font-size: 12.5px;
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.pve-panel__foot:empty {
+  border-top: 0;
+  padding: 0;
+}
+
+
+/* A level below the page */
+.pve-panel__head {
+  border-bottom: 1px solid var(--pve-line);
+  flex: none;
+  padding: 14px 16px 14px;
+}
+
+.pve-panel__crumb {
+  align-items: center;
+  color: var(--pve-muted);
+  display: flex;
+  font-size: 12.5px;
+  gap: 6px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+
+.pve-panel__crumb-part {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pve-panel__crumb button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  padding: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .pve-panel__crumb button:hover {
+    color: var(--pve-dark);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.pve-panel__head-row {
+  align-items: flex-start;
+  display: flex;
+  gap: 8px;
+}
+
+.pve-panel__who {
+  flex: 1;
+  min-width: 0;
+}
+
+.pve-panel__title {
+  align-items: baseline;
+  display: flex;
+  font: 600 16px/1.3 var(--pve-ui);
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+
+.pve-panel__title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pve-panel__title .pve-num {
+  color: var(--pve-accent);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.pve-panel__read-only {
+  align-items: center;
+  color: var(--pve-muted);
+  display: flex;
+  font-size: 12.5px;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+
+.pve-panel__read-only::before {
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+  height: 6px;
+  width: 6px;
+}
+
+.pve-panel__actions {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.pve-panel__action,
+.pve-panel__more .popup-button {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--pve-r);
+  color: var(--pve-dark);
+  cursor: pointer;
+  display: flex;
+  height: 28px;
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+}
+
+.pve-panel__action:disabled {
+  color: var(--pve-muted);
+  cursor: default;
+  opacity: 0.45;
+}
+
+@media (hover: hover) {
+  .pve-panel__action:not(:disabled):hover,
+  .pve-panel__more .popup-button:hover {
+    background: color-mix(in oklab, var(--pve-dark) 7%, transparent);
+  }
+}
+
+.pve-panel__more .popup__trigger-wrap {
+  align-items: center;
+  display: flex;
+}
+
+.pve-more-menu button.pve-more-menu__item {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  width: 100%;
+}
+
+/* Fields at panel width: the field system is in fields.css */
+.pve-panel__body {
+  padding: 16px 16px 32px;
+}
+
+/* A list in the panel: each row by its title, opening one level down. Payload's own controls stay
+   for add, reorder, duplicate and remove; its toggle and the row's fields in place do not. Only a
+   row the panel labels opens one level down: a list with a row label of its own keeps Payload's
+   toggle and opens its rows in place. */
+.pve-panel__body .array-field__row:has(> .collapsible__toggle-wrap .pve-row-label)
+  > .collapsible__toggle-wrap
+  > .collapsible__toggle,
+.pve-panel__body .array-field__row:has(> .collapsible__toggle-wrap .pve-row-label) .collapsible__content,
+.pve-panel__body .array-field__header-actions {
+  display: none;
+}
+
+.pve-panel__body .array-field__draggable-rows {
+  border: 1px solid var(--pve-line-strong);
+  border-radius: var(--pve-r);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+
+.pve-panel__body .array-field__draggable-rows > div + div .array-field__row {
+  border-top: 1px solid var(--pve-line);
+}
+
+.pve-panel__body .array-field__row.collapsible {
+  background: white;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+
+.pve-panel__body .array-field__row .collapsible__toggle-wrap {
+  align-items: center;
+  background: none;
+  display: flex;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 6px 0 8px;
+  position: relative;
+}
+
+.pve-panel__body .array-field__row .collapsible__drag {
+  color: var(--pve-muted);
+  inset: auto;
+  margin: 0;
+  position: relative;
+  transform: none;
+}
+
+.pve-panel__body .array-field__row .collapsible__header-wrap {
+  flex: 1;
+  padding: 0;
+}
+
+.pve-panel__body .array-field__row .collapsible__actions-wrap {
+  align-items: center;
+  display: flex;
+  position: relative;
+}
+
+/* The row's chevron points into the row: it opens one level down, never in place */
+.pve-panel__body
+  .array-field__row:has(> .collapsible__toggle-wrap .pve-row-label)
+  > .collapsible__toggle-wrap
+  .collapsible__indicator {
+  transform: rotate(-90deg);
+}
+
+@media (hover: hover) {
+  .pve-panel__body .array-field__row .collapsible__toggle-wrap:hover {
+    background: color-mix(in oklab, var(--pve-dark) 4%, transparent);
+  }
+}
+
+.pve-panel__body .array-field__add-row {
+  margin-top: 8px;
+}
+
+.pve-panel__body .array-field__row .collapsible__header-wrap,
+.pve-panel__body .array-field__row-header {
+  min-width: 0;
+  pointer-events: auto;
+}
+
+.pve-row-label {
+  align-items: baseline;
+  background: none;
+  border: 0;
+  color: var(--pve-dark);
+  cursor: pointer;
+  display: block;
+  font: 400 13.5px/1.3 var(--pve-ui);
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.pve-row-label::before {
+  color: var(--pve-muted);
+  content: attr(data-pve-row-number);
+  font: 400 11px/1 var(--pve-mono);
+  margin-right: 12px;
+}
+
+/* The whole row opens it: the label's hit area covers the row, under the grip and its menu */
+.pve-row-label::after {
+  content: '';
+  inset: 0;
+  position: absolute;
+}
+
+.pve-panel__body .array-field__row :is(.collapsible__drag, .collapsible__actions-wrap) {
+  z-index: 1;
+}
+
+.pve-icon {
+  display: block;
+  flex: none;
+}
+
+.pve-num {
+  font: 400 11px/1 var(--pve-mono);
+  font-feature-settings: 'tnum';
+}
+
+/* ------------------------------------------------------- fields to fix */
+
+/* At the top of the panel's page level, after a failed save */
+.pve-issues__count {
+  color: var(--pve-error);
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.pve-issues__list {
+  list-style: none;
+  margin: 6px 0 0;
+  max-height: 216px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  scrollbar-width: thin;
+}
+
+.pve-issues__list li + li {
+  border-top: 1px solid var(--pve-line);
+}
+
+.pve-issues__list button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  gap: 2px;
+  margin: 0;
+  padding: 7px 0;
+  text-align: left;
+  width: 100%;
+}
+
+.pve-issues__list button:focus-visible {
+  outline: 2px solid var(--pve-dark);
+  outline-offset: -2px;
+}
+
+.pve-issues__where {
+  align-items: baseline;
+  display: flex;
+  font-size: 13.5px;
+  font-weight: 500;
+  gap: 10px;
+  line-height: 18px;
+  width: 100%;
+}
+
+.pve-issues__where .pve-num {
+  color: var(--pve-error);
+  flex: none;
+  width: 18px;
+}
+
+.pve-issues__where span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pve-issues__where .pve-icon {
+  align-self: center;
+  color: var(--pve-muted);
+}
+
+.pve-issues__message {
+  color: var(--pve-muted);
+  font-size: 12px;
+  line-height: 16px;
+  padding-left: 28px;
+}
+
+@media (hover: hover) {
+  .pve-issues__list button:hover .pve-issues__where span {
+    text-decoration: underline;
+    text-decoration-color: var(--pve-line-strong);
+    text-underline-offset: 3px;
+  }
+}
+
+/* ------------------------------------------------------------- messages */
+
+.pve-shell__error {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.pve-toolbar-items {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pve-toolbar-items .btn {
+  margin: 0;
+}
+
+/* Imported by DraftWarning too, so it also styles the stock edit view */
+.pve-draft-warning {
+  background: var(--theme-warning-100);
+  border: 1px solid var(--theme-warning-150);
+  border-radius: var(--pve-r, 3px);
+  color: var(--theme-warning-800);
+  font-size: 0.8125rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.pve-locale-switcher {
+  background: var(--theme-elevation-0);
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--pve-r, 3px);
+  color: var(--theme-elevation-800);
+  padding: 0.25rem 0.5rem;
+}
+
+/* ------------------------------------------------------------- popover */
+
+/* Near-cursor field popover. Rendered only in shell mode, so this
+   stylesheet (imported by the shell) always covers it. Kept under Payload's
+   modal layer — the field's own drawers must stack above it. */
+.pve-popover {
+  background: var(--pve-paper);
+  border: 0;
+  border-radius: var(--pve-r);
+  box-shadow:
+    0 0 0 1px var(--pve-line-strong),
+    0 24px 50px -22px rgb(0 0 0 / 45%);
+  color: var(--pve-dark);
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 2rem);
+  position: fixed;
+  width: 440px;
+  z-index: 40;
+}
+
+.pve-popover__header {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 14px 18px 0;
+}
+
+.pve-popover__title {
+  color: var(--pve-muted);
+  font: 500 12.5px/1.3 var(--pve-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pve-popover__close {
+  background: transparent;
+  border: 0;
+  border-radius: var(--pve-r);
+  color: var(--pve-muted);
+  cursor: pointer;
+  display: flex;
+  padding: 0.25rem;
+}
+
+.pve-popover__close:focus-visible {
+  outline: 2px solid var(--pve-dark);
+  outline-offset: 1px;
+}
+
+.pve-popover__header,
+.pve-popover__foot {
+  flex: none;
+}
+
+/* Shrinks when the popover is held to the room under the top bar (placePopover's maxHeight) */
+.pve-popover__body {
+  flex: 1 1 auto;
+  max-height: 60vh;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 18px 0;
+}
+
+/* The nub points at the field from the edge facing it. */
+.pve-popover__nub {
+  background: var(--pve-paper);
+  height: 12px;
+  position: absolute;
+  transform: rotate(45deg);
+  width: 12px;
+}
+
+.pve-popover__nub[data-side='top'] {
+  box-shadow: -1px -1px 0 var(--pve-line-strong);
+  top: -7px;
+}
+
+.pve-popover__nub[data-side='bottom'] {
+  bottom: -7px;
+  box-shadow: 1px 1px 0 var(--pve-line-strong);
+}
+
+.pve-popover__foot {
+  align-items: center;
+  border-top: 1px solid var(--pve-line);
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding: 12px 18px;
+}
+
+.pve-popover__done {
+  align-items: center;
+  background: var(--pve-dark);
+  border: 0;
+  border-radius: var(--pve-r);
+  color: var(--pve-light);
+  cursor: pointer;
+  display: flex;
+  font: 500 13px/1 var(--pve-ui);
+  height: 32px;
+  padding: 0 14px;
+}
+
+.pve-popover__done:focus-visible {
+  outline: 2px solid var(--pve-accent);
+  outline-offset: 2px;
+}
+
+/* Doc-switch drawer for globals: the document renders without stock drawer
+   context, so hide the preview machinery it would otherwise mount. */
+.pve-doc-drawer .live-preview-window,
+.pve-doc-drawer #live-preview-toggler,
+.pve-doc-drawer .doc-header {
+  display: none;
+}
+
+/* The head: "Page" back, the global's name and where it shows. Payload's Save sits beside it. */
+.pve-doc-drawer__head {
+  border-bottom: 1px solid var(--pve-line);
+  color: var(--pve-dark);
+  font: 13px/1.35 var(--pve-ui);
+  padding: 14px 16px;
+}
+
+.pve-doc-drawer__head .pve-panel__crumb button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+.pve-doc-drawer__body {
+  position: relative;
+}
+
+/* In the full-screen view, the panel's place: its box, under the bar, with the page still in view
+   beside it. Escape, "Page" or a click on the page goes back. */
+.pve-doc-drawer--panel.drawer {
+  pointer-events: none;
+}
+
+.pve-doc-drawer--panel .drawer__blur-bg,
+.pve-doc-drawer--panel .drawer__close {
+  display: none;
+}
+
+.pve-doc-drawer--panel .drawer__content {
+  background: var(--pve-chrome);
+  border-right: 1px solid var(--pve-line-strong);
+  box-sizing: border-box;
+  height: calc(100vh - var(--pve-bar-h));
+  left: 0;
+  pointer-events: auto;
+  position: fixed;
+  top: var(--pve-bar-h);
+  /* Payload sets the drawer's width in an inline style */
+  width: var(--pve-panel-width) !important;
+}
+
+.pve-doc-drawer--panel .drawer__content-children {
+  display: flex;
+  flex-direction: column;
+  /* Payload's 60px gutters give way to the panel's 16px */
+  padding: 0;
+}
+
+.pve-doc-drawer--panel .pve-doc-drawer__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Payload's document controls: only its Save, beside the head. Fixed to the drawer's box (its
+   transform makes the box their containing block), so the fields' scroll never takes it away. */
+.pve-doc-drawer--panel .doc-controls {
+  background: none;
+  border: 0;
+  height: auto;
+  padding: 0;
+  position: fixed;
+  right: 16px;
+  top: 34px;
+  width: auto;
+  z-index: 2;
+}
+
+.pve-doc-drawer--panel .doc-controls::before,
+.pve-doc-drawer--panel .doc-controls::after {
+  display: none;
+}
+
+.pve-doc-drawer--panel .doc-controls__wrapper {
+  background: none;
+  display: block;
+  height: auto;
+  margin: 0;
+  max-width: none;
+  padding: 0;
+}
+
+.pve-doc-drawer--panel .doc-controls__content,
+.pve-doc-drawer--panel .doc-controls__divider,
+.pve-doc-drawer--panel .doc-controls__popup,
+.pve-doc-drawer--panel .doc-controls__controls > :not(.form-submit) {
+  display: none;
+}
+
+.pve-doc-drawer--panel .doc-controls__controls-wrapper,
+.pve-doc-drawer--panel .doc-controls__controls {
+  display: flex;
+  margin: 0;
+  padding: 0;
+}
+
+.pve-doc-drawer--panel .form-submit .btn {
+  background: var(--pve-dark);
+  border: 0;
+  border-radius: var(--pve-r);
+  box-shadow: none;
+  color: var(--pve-light);
+  font: 600 13px var(--pve-ui);
+  height: 32px;
+  margin: 0;
+  padding: 0 14px;
+}
+
+/* The global's fields at panel width: the field system in fields.css, 16px from the edges */
+.pve-doc-drawer--panel .document-fields {
+  --gutter-h: 16px;
+  --main-gutter-h-left: 16px;
+  --main-gutter-h-right: 16px;
+  --sidebar-gutter-h-left: 16px;
+  --sidebar-gutter-h-right: 16px;
+  --main-field-margin: -16px;
+}
+
+/* The section picker in the panel's place: Payload's own picker, its search and
+   groups kept, two cards to a row. It takes the panel's place without Payload's slide in, which
+   WebKit left 80px short of the panel's edge */
+.pve-picker .drawer__content {
+  transform: none;
+  transition: none;
+}
+
+.pve-picker .pve-doc-drawer__body {
+  padding: 16px;
+}
+
+.pve-picker .block-search {
+  background: var(--pve-chrome);
+  padding-bottom: 8px;
+}
+
+.pve-picker .block-search__input {
+  background: var(--pve-paper);
+  border: 1px solid var(--pve-line-strong);
+  border-radius: var(--pve-r);
+  box-shadow: none;
+  color: var(--pve-dark);
+  font: 13px/1.3 var(--pve-ui);
+  height: 34px;
+  margin: 0;
+  padding: 0 34px 0 12px;
+}
+
+.pve-picker .blocks-drawer__blocks-wrapper {
+  padding-top: 8px;
+}
+
+.pve-picker .blocks-drawer__block-groups {
+  gap: 18px;
+}
+
+.pve-picker .blocks-drawer__block-group-label {
+  color: var(--pve-muted);
+  font: 400 10.5px/1 var(--pve-mono);
+  letter-spacing: 0.08em;
+  margin: 0;
+  padding: 0 0 8px;
+  text-transform: uppercase;
+}
+
+.pve-picker .blocks-drawer__blocks {
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pve-picker .blocks-drawer__block-group-none {
+  border-top-color: var(--pve-line);
+  padding-top: 18px;
+}
+
+.pve-picker .thumbnail-card {
+  background: var(--pve-paper);
+  border: 1px solid var(--pve-line-strong);
+  border-radius: var(--pve-r);
+  box-shadow: none;
+  padding: 0;
+}
+
+.pve-picker .thumbnail-card__thumbnail {
+  border-bottom: 1px solid var(--pve-line);
+}
+
+.pve-picker .thumbnail-card__label {
+  color: var(--pve-dark);
+  font: 500 12.5px/1.3 var(--pve-ui);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .pve-picker .thumbnail-card:hover {
+    border-color: var(--pve-accent);
+  }
+}
+
+/* A page with no sections, and a section with nothing to edit */
+.pve-panel__empty {
+  border: 1px dashed var(--pve-line-strong);
+  border-radius: var(--pve-r);
+  color: var(--pve-muted);
+  margin: 0 16px 16px;
+  padding: 16px;
+}
+
+.pve-panel__empty p {
+  margin: 0;
+}
+
+.pve-panel__empty .pve-panel__empty-add {
+  align-items: center;
+  background: var(--pve-dark);
+  border: 0;
+  border-radius: var(--pve-r);
+  color: var(--pve-light);
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 500;
+  gap: 8px;
+  height: 30px;
+  margin-top: 12px;
+  padding: 0 12px 0 10px;
+}
+
+/* An empty page's Add section and Paste, side by side */
+.pve-panel__empty .pve-panel__empty-add + .pve-panel__empty-add {
+  margin-left: 8px;
+}
+
+.pve-panel__level[data-pve-panel-level='section'] .pve-panel__empty {
+  margin-top: 16px;
+}
+
+/* The page frame while the page isn't there: a quiet sketch while it loads, a note if it
+   never does. Over the frame, under the bar's menus */
+.pve-frame-state {
+  box-sizing: border-box;
+  pointer-events: none;
+  position: fixed;
+  z-index: 14;
+}
+
+.pve-frame-state__sketch {
+  background: color-mix(in oklab, var(--pve-light) 70%, white);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  padding: 24px 6%;
+}
+
+.pve-frame-state__bar {
+  background: color-mix(in oklab, var(--pve-dark) 9%, transparent);
+  border-radius: 2px;
+  display: block;
+  height: 14px;
+}
+
+.pve-frame-state__bar--nav {
+  height: 18px;
+  margin-bottom: 40px;
+  width: 30%;
+}
+
+.pve-frame-state__bar--label {
+  width: 14%;
+}
+
+.pve-frame-state__bar--heading {
+  height: 56px;
+  width: 52%;
+}
+
+.pve-frame-state__bar--line {
+  height: 10px;
+  width: 46%;
+}
+
+.pve-frame-state__bar--short {
+  width: 40%;
+}
+
+.pve-frame-state__bar--button {
+  height: 40px;
+  margin-top: 16px;
+  width: 16%;
+}
+
+.pve-frame-state--error {
+  align-items: center;
+  background: color-mix(in oklab, var(--pve-light) 70%, white);
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.pve-frame-state__card {
+  background: var(--pve-chrome);
+  border: 1px solid var(--pve-line-strong);
+  border-radius: 4px;
+  box-shadow: 0 24px 60px -28px rgb(0 0 0 / 35%);
+  color: var(--pve-dark);
+  font: 13px/1.35 var(--pve-ui);
+  padding: 22px 24px;
+}
+
+.pve-frame-state__title {
+  font: 600 15px/1.3 var(--pve-ui);
+  margin: 0 0 14px;
+}
+
+.pve-frame-state__actions {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+}
+
+.pve-frame-state__retry {
+  background: var(--pve-dark);
+  border: 0;
+  border-radius: var(--pve-r);
+  color: var(--pve-light);
+  cursor: pointer;
+  font: 500 13px var(--pve-ui);
+  height: 30px;
+  padding: 0 14px;
+}
+
+.pve-frame-state__link {
+  color: var(--pve-dark);
+  text-decoration: underline;
+  text-decoration-color: var(--pve-line-strong);
+  text-underline-offset: 4px;
+}
+
+.pve-frame-state :is(button, a):focus-visible {
+  outline: 2px solid var(--pve-dark);
+  outline-offset: 2px;
+}
+
+/* A field being typed on the page: said at the end of its label row, in the accent. */
+.pve-panel__body .field-type:has(> .pve-typing-on-page) {
+  position: relative;
+}
+.pve-typing-on-page {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pve-accent);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 20px;
+  pointer-events: none;
+}
+.pve-typing-on-page svg {
+  flex: none;
+}
