@@ -86,9 +86,10 @@ On routes the public also loads, such as a layout's header and footer, import `c
 
 ### Pages rendered in the browser
 
-A page that re-renders on the client as the editor types should call `notifyRendered` after each section commits, with the section's path. Without it, a change the page doesn't show keeps the editor's "Updating" cue up for 10 seconds.
+A page that re-renders on the client as the editor types should call `notifyRendered` every time a section commits, with the section's path, so the effect has no dependency array. Without it, a change the page doesn't show keeps the editor's "Updating" cue up for 10 seconds.
 
 ```tsx
+import { useEffect } from 'react'
 import { notifyRendered } from '@strangetech/visual-editor/react'
 
 useEffect(() => {
