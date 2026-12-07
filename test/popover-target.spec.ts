@@ -174,6 +174,14 @@ describe('resolvePopoverPermissions', () => {
     expect(permissions).toMatchObject({ heading: { update: false } })
   })
 
+  it('returns the array map for a leaf in an array row, read only once update is dropped', () => {
+    // Legal lines only admins may change, as Payload sanitises them for an editor who may read
+    // them: create and update dropped, read kept
+    const fields = { legalLines: { fields: { text: { read: true } }, read: true } } as never
+    const level = resolvePopoverPermissions({ fields, kind: 'field', path: 'legalLines.0.text' })
+    expect(level).toEqual({ text: { read: true } })
+  })
+
   it('walks group fields and shortcuts on true', () => {
     expect(
       resolvePopoverPermissions({ fields: docFields, getBlockType, kind: 'field', path: 'meta.description' }),
