@@ -54,6 +54,8 @@ type ContainerFieldLike = FieldSchemaLike & {
 export type BlockOpHandlerOptions = {
   blocksMap: BlocksMapLike
   canSave: boolean
+  /** The document being edited, as the picker's way back to it: "Page", "Post". */
+  documentName: string
   enabledOps: PveBlockOps
   history: Pick<BlockOpHistory, 'recordInsert' | 'recordMove' | 'recordRemove'>
   /** The full-screen view: the section picker opens in the panel's place. */
@@ -85,6 +87,7 @@ const labelWords = (label: unknown): string => {
 export const useBlockOpHandler = ({
   blocksMap,
   canSave,
+  documentName,
   enabledOps,
   history,
   inPanel = false,
@@ -330,7 +333,7 @@ export const useBlockOpHandler = ({
           <nav aria-label={t('pluginVisualEditor:panelCrumb')} className="pve-panel__crumb">
             <Icon name="back" size={14} />
             <button onClick={() => closeModal(blocksDrawerSlug)} type="button">
-              {t('pluginVisualEditor:page')}
+              {documentName}
             </button>
           </nav>
           <h2 className="pve-panel__title">

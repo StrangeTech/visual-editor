@@ -15,7 +15,10 @@ export type PveTranslate = (
 ) => string
 
 /** Payload's `useTranslation`, narrowed to the keys the plugin uses. */
-export const usePveTranslation = (): { t: PveTranslate } => {
-  const { t } = useTranslation<PluginTranslations, PluginTranslationKey>()
-  return { t }
+export const usePveTranslation = (): {
+  i18n: { fallbackLanguage?: string; language: string }
+  t: PveTranslate
+} => {
+  const { i18n, t } = useTranslation<PluginTranslations, PluginTranslationKey>()
+  return { i18n, t }
 }

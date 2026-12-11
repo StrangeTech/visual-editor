@@ -77,6 +77,8 @@ export const CollectionDocDrawer = ({ collectionSlug, id, onClose }: CollectionD
 }
 
 export type GlobalDocDrawerProps = CloseAware & {
+  /** What the way back is called, the document being edited: "Page" unless given ("Post"). */
+  backLabel?: string
   /** In the full-screen view: the drawer takes the panel's place, beside the page. */
   inPanel?: boolean
   /** The field clicked on the page: opened (its rows expanded) and focused once the form renders. */
@@ -100,6 +102,7 @@ export type GlobalDocDrawerProps = CloseAware & {
  * drafts, so Save puts it live at once.
  */
 export const GlobalDocDrawer = ({
+  backLabel,
   focusPath,
   focusRequest,
   globalSlug,
@@ -194,7 +197,7 @@ export const GlobalDocDrawer = ({
           <nav aria-label={t('pluginVisualEditor:panelCrumb')} className="pve-panel__crumb">
             <Icon name="back" size={14} />
             <button onClick={() => closeModal(drawerSlug)} type="button">
-              {t('pluginVisualEditor:page')}
+              {backLabel ?? t('pluginVisualEditor:page')}
             </button>
           </nav>
           <h2 className="pve-panel__title">

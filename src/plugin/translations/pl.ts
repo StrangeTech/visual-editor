@@ -7,6 +7,9 @@ export const pl: { pluginVisualEditor: Partial<(typeof en)['pluginVisualEditor']
     addBlockAbove: 'Dodaj blok powyżej',
     addBlockBelow: 'Dodaj blok poniżej',
     blockActionFailed: 'Operacja na bloku nie powiodła się: {{reason}}',
+    // The label in the nominative, whatever its gender: nothing here has to agree with it
+    documentPanel: '{{label}} i bloki',
+    documentSettings: 'Ustawienia: {{label}}',
     dragToReorder: 'Przeciągnij, aby zmienić kolejność',
     duplicateBlock: 'Duplikuj blok',
     editBlock: 'Edytuj blok',
