@@ -4,7 +4,7 @@
  * e2e suite.
  *
  *   node scripts/website-template-fixture.mjs
- *     Makes .fixtures/website from nothing, database included: create-payload-app 3.94.2's
+ *     Makes .fixtures/website from nothing, database included: create-payload-app 3.96.0's
  *     (FIXTURE_PAYLOAD_VERSION picks another) website template on Postgres, installed with pnpm,
  *     then the packed package from a tarball,
  *     `visual-editor init`, a production build and the template's own seed. Each step is a
@@ -26,7 +26,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fixtures = path.join(repo, '.fixtures')
 const site = path.join(fixtures, 'website')
 // FIXTURE_PAYLOAD_VERSION tries another Payload release: the weekly watch sets it
-const CREATE_PAYLOAD_APP = `create-payload-app@${process.env.FIXTURE_PAYLOAD_VERSION ?? '3.94.2'}`
+const CREATE_PAYLOAD_APP = `create-payload-app@${process.env.FIXTURE_PAYLOAD_VERSION ?? '3.96.0'}`
 // The Postgres container psql runs in; empty runs the psql on PATH instead, as on GitHub's runners
 const POSTGRES_CONTAINER = process.env.FIXTURE_POSTGRES_CONTAINER ?? 'visual-editor-postgres-1'
 const DATABASE_URI =
