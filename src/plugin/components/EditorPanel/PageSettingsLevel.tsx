@@ -11,14 +11,15 @@ import { PanelFields } from './PanelFields'
 import { LevelHead } from './PanelParts'
 
 /**
- * Page settings, a level of its own: the document's fields without its sections (its title,
- * address, date and search fields), at panel width.
+ * Page settings ("Post settings" on a post), a level of its own: the document's fields without its
+ * sections (its title, address, date and search fields), at panel width.
  */
 export const PageSettingsLevel = ({
   issues,
   crumbs,
   entitySchemaPrefix,
   fields,
+  heading,
   permissions,
   readOnly,
   schemaPath,
@@ -31,6 +32,8 @@ export const PageSettingsLevel = ({
   /** `collection.pages` or `global.footer`: where Payload's render-field function finds a field. */
   entitySchemaPrefix: string
   fields: FieldSchemaLike[]
+  /** The level's name: "Page settings", "Post settings". */
+  heading: string
   permissions: SanitizedFieldsPermissions
   readOnly: boolean
   /** The collection or global's slug: the root of every schema path in its form. */
@@ -43,7 +46,7 @@ export const PageSettingsLevel = ({
       crumbs={crumbs}
       subtitle={title}
       t={t}
-      title={t('pluginVisualEditor:pageSettings')}
+      title={heading}
     />
     <div className="pve-panel__scroll">
       {issues ? <div className="pve-panel__issues">{issues}</div> : null}

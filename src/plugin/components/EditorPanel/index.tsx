@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { PveTranslate } from '../../hooks/usePveTranslation'
 import type { FormRowsLike } from '../../utils/blockOps'
+import type { DocumentWords } from '../../utils/documentWords'
 import type { BlocksMapLike, FieldSchemaLike } from '../../utils/fieldPaths'
 import type { Crumb } from './PanelParts'
 import type { PanelLevelState } from './usePanelLevel'
@@ -37,6 +38,8 @@ export type EditorPanelProps = {
   fieldPermissions: SanitizedFieldsPermissions | undefined
   /** The gap the page shows its Add section in, by the section above it in the form. */
   gap: null | string
+  /** What the panel calls the document: "Page", "Post". */
+  docWords: DocumentWords
   /** Adds the first section to a page with none; null when the editor may not. */
   onAddFirst: (() => void) | null
   getFields: () => FormRowsLike
@@ -69,7 +72,7 @@ export type EditorPanelProps = {
   sectionsPath: null | string
   /** The section selected on the page, by its path in the form. */
   selected: null | string
-  /** The document's fields without its sections: Page settings. */
+  /** The document's fields without its sections: Page settings, or "Post settings". */
   settingsFields: FieldSchemaLike[]
   settingsSummary: string
   t: PveTranslate
@@ -87,6 +90,7 @@ export const EditorPanel = ({
   blockLabels,
   blocksMap,
   canEdit,
+  docWords,
   entitySchemaPrefix,
   fieldPermissions,
   gap,
@@ -230,7 +234,7 @@ export const EditorPanel = ({
     const blockType = getBlockType(path.slice(0, path.lastIndexOf('.')), index) ?? ''
     return blockLabels[blockType] ?? blockType
   }
-  const toPage: Crumb = { label: t('pluginVisualEditor:page'), onClick: () => panel.back(1) }
+  const toPage: Crumb = { label: docWords.name, onClick: () => panel.back(1) }
   const crumbsTo = (depth: number): Crumb[] => [
     toPage,
     ...panel.stack.slice(1, depth).flatMap((above, index): Crumb[] =>
@@ -239,7 +243,7 @@ export const EditorPanel = ({
         : above.kind === 'row'
           ? [{ label: rowCrumb(above.path), onClick: () => panel.back(index + 2) }]
           : above.kind === 'settings'
-            ? [{ label: t('pluginVisualEditor:pageSettings'), onClick: () => panel.back(index + 2) }]
+            ? [{ label: docWords.settings, onClick: () => panel.back(index + 2) }]
             : [],
     ),
   ]
@@ -297,6 +301,7 @@ export const EditorPanel = ({
           entitySchemaPrefix={entitySchemaPrefix}
           issues={issues}
           fields={settingsFields}
+          heading={docWords.settings}
           permissions={fieldPermissions ?? true}
           readOnly={readOnly}
           schemaPath={schemaRoot}
@@ -351,7 +356,7 @@ export const EditorPanel = ({
 
   return (
     <aside
-      aria-label={t('pluginVisualEditor:panel')}
+      aria-label={docWords.panel}
       className="pve-panel"
       data-pve-page-ready={outline ? '' : undefined}
       data-pve-page-sections={outline?.sections.map((section) => section.path).join(',')}
@@ -382,6 +387,7 @@ export const EditorPanel = ({
             pasteLabel={pasteLabel}
             sectionsPath={sectionsPath}
             selected={selected}
+            settingsLabel={docWords.settings}
             settingsSummary={settingsSummary}
             t={t}
             title={title}
