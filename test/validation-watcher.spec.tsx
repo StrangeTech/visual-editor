@@ -72,8 +72,26 @@ const { ValidationWatcher } =
 const schema = [
   {
     blocks: [
-      { fields: [{ label: 'Headline', name: 'heading', type: 'text' }], slug: 'hero' },
-      { fields: [{ label: 'Body', name: 'body', type: 'textarea' }], slug: 'text' },
+      {
+        fields: [
+          { label: 'Headline', name: 'heading', type: 'text' },
+          { label: 'Image', name: 'image', type: 'upload' },
+          {
+            fields: [{ label: 'Name', name: 'name', type: 'text' }],
+            label: 'Quotes',
+            name: 'quotes',
+            type: 'array',
+          },
+        ],
+        slug: 'hero',
+      },
+      {
+        fields: [
+          { label: 'Body', name: 'body', type: 'textarea' },
+          { label: 'Image', name: 'image', type: 'upload' },
+        ],
+        slug: 'text',
+      },
     ],
     name: 'layout',
     type: 'blocks',
@@ -416,6 +434,164 @@ describe('the list after autosave', () => {
     }
     await render()
     expect(listed()).toEqual(['layout.0.heading'])
+  })
+
+  // The edited field's own check hasn't run yet, and the late answer says nothing about its new value
+  it('asks the server when the last field is edited, still broken, as that late check lands', async () => {
+    await type('layout.1.body', 'Body')
+    getFormState.mockImplementation(async ({ formState }: { formState: Fields }) => ({
+      state: Object.fromEntries(
+        Object.entries(formState).map(([path, field]) => [
+          path,
+          field.value === 'still too long'
+            ? { ...field, errorMessage: 'Too long.', valid: false }
+            : { ...field, valid: true },
+        ]),
+      ),
+    }))
+    lateCheckWithCheckingOff()
+    state.fields = {
+      ...state.fields,
+      'layout.0.heading': { ...state.fields['layout.0.heading'], value: 'still too long' },
+    }
+    await render()
+    await render()
+    expect(getFormState).toHaveBeenCalledTimes(1)
+    expect(listed()).toEqual(['layout.0.heading'])
+  })
+
+  describe('when rows move or leave', () => {
+    const hero = { blockType: 'hero', id: 'a' }
+    const text = { blockType: 'text', id: 'b' }
+    const broken = (value?: unknown): Field => ({ errorMessage: required, valid: false, value })
+    /** Payload's late check: the error goes, its message stays. */
+    const cleared = (value?: unknown): Field => ({ errorMessage: required, valid: true, value })
+    const fine = (value?: unknown): Field => ({ valid: true, value })
+    const list = (...rows: object[]): Field => ({ rows, valid: true, value: rows.length })
+    const names = () => shown.map((issue) => `${issue.section?.number} ${issue.fieldLabel}`)
+
+    const open = async (fields: Fields) => {
+      await act(async () => root.unmount())
+      root = createRoot(document.createElement('div'))
+      state.fields = fields
+      state.submitted = true
+      await render()
+    }
+    const change = async (fields: Fields) => {
+      state.fields = fields
+      await render()
+    }
+
+    beforeEach(async () => {
+      await open({
+        layout: list(hero, text),
+        'layout.0.image': broken(),
+        'layout.1.image': fine(),
+      })
+      expect(names()).toEqual(['01 Image'])
+    })
+
+    it('drops a removed section’s entry, though the next one has the same empty field', async () => {
+      await change({ layout: list(text), 'layout.0.image': fine() })
+      expect(listed()).toEqual([])
+      expect(getFormState).not.toHaveBeenCalled()
+    })
+
+    it('lists a moved section’s entry once, at its new place', async () => {
+      await change({
+        layout: list(text, hero),
+        'layout.0.image': fine(),
+        'layout.1.image': broken(),
+      })
+      expect(names()).toEqual(['02 Image'])
+      expect(getFormState).not.toHaveBeenCalled()
+    })
+
+    it('keeps a moved section’s entry at its new place when a late check clears it', async () => {
+      const answer = deferred<{ state: Fields }>()
+      getFormState.mockReturnValueOnce(answer.promise)
+      const moved = {
+        layout: list(text, hero),
+        'layout.0.image': fine(),
+        'layout.1.image': cleared(),
+      }
+      await change(moved)
+      expect(listed()).toEqual(['layout.1.image'])
+      expect(names()).toEqual(['02 Image'])
+      expect(getFormState).toHaveBeenCalledTimes(1)
+
+      await act(async () =>
+        answer.resolve({ state: { ...moved, 'layout.1.image': broken() } }),
+      )
+      await render()
+      expect(names()).toEqual(['02 Image'])
+    })
+
+    it('follows and drops the entries of a held list, even when its check fails', async () => {
+      const answer = deferred<never>()
+      getFormState.mockReturnValue(answer.promise)
+      await change({
+        layout: list(hero, text),
+        'layout.0.image': cleared(),
+        'layout.1.image': fine(),
+      })
+      await change({
+        layout: list(text, hero),
+        'layout.0.image': fine(),
+        'layout.1.image': cleared(),
+      })
+      expect(names()).toEqual(['02 Image'])
+
+      getFormState.mockReset()
+      getFormState.mockRejectedValue(new Error('offline'))
+      await change({ layout: list(text), 'layout.0.image': fine() })
+      expect(listed()).toEqual([])
+      await act(async () => answer.resolve(undefined as never))
+      await render()
+      expect(getFormState).toHaveBeenCalled()
+      expect(listed()).toEqual([])
+    })
+
+    it('follows a row of a list inside a section, through a move of both', async () => {
+      await open({
+        layout: list(hero, text),
+        'layout.0.quotes': list({ id: 'q1' }, { id: 'q2' }),
+        'layout.0.quotes.0.name': broken(''),
+        'layout.0.quotes.1.name': fine(''),
+      })
+      expect(names()).toEqual(['01 Quotes 1 / Name'])
+
+      getFormState.mockReturnValue(deferred<never>().promise)
+      await change({
+        layout: list(text, hero),
+        'layout.1.quotes': list({ id: 'q2' }, { id: 'q1' }),
+        'layout.1.quotes.0.name': fine(''),
+        'layout.1.quotes.1.name': cleared(''),
+      })
+      expect(names()).toEqual(['02 Quotes 2 / Name'])
+
+      await change({
+        layout: list(text, hero),
+        'layout.1.quotes': list({ id: 'q2' }),
+        'layout.1.quotes.0.name': fine(''),
+      })
+      expect(names()).toEqual([])
+    })
+
+    it('goes by place for a row with no id yet, until a row with one takes the place', async () => {
+      const noId = { blockType: 'hero' }
+      await open({ layout: list(noId, text), 'layout.0.image': broken(), 'layout.1.image': fine() })
+      getFormState.mockReturnValue(deferred<never>().promise)
+      await change({
+        layout: list(noId, text),
+        'layout.0.image': cleared(),
+        'layout.1.image': fine(),
+      })
+      expect(listed()).toEqual(['layout.0.image'])
+
+      await change({ layout: list(text), 'layout.0.image': fine() })
+      expect(listed()).toEqual([])
+    })
   })
 
   it('closes the list after a save once the server finds nothing left to fix', async () => {

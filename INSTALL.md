@@ -112,7 +112,7 @@ docker run -d --name payload-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postg
 Then create the site and install it:
 
 ```
-npx create-payload-app@3.96.0 -n my-site -t website --db postgres --db-connection-string postgres://postgres:postgres@127.0.0.1:5432/postgres --use-pnpm --no-agent
+npx create-payload-app@3.96.0 --version 3.96.0 -n my-site -t website --db postgres --db-connection-string postgres://postgres:postgres@127.0.0.1:5432/postgres --use-pnpm --no-agent
 cd my-site
 ```
 
