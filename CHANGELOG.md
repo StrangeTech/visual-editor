@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.1 (unreleased)
+
+- Payload 3.95 and 3.96 are supported. npm refused to install the editor beside them.
+- The Fields to fix list stays open until the fields are fixed. A check that answered just after a failed publish could close it, or make it flicker.
+- On a collection that isn't pages, the panel uses the collection's own name ("Post settings") and shows no sections list where there can't be sections.
+- A click on the logo of a header that appears after the page loads opens the header.
+- Ending an edit no longer changes a name the page gave an accordion while editing.
+
+## 0.3.0 (7 December 2026)
 
 The first public release, published from this repo.
 
