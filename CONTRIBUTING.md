@@ -51,7 +51,7 @@ These variables change the defaults:
 |---|---|
 | `FIXTURE_DATABASE_URI` | `postgres://postgres:postgres@127.0.0.1:5435/visual_editor_fixture` |
 | `FIXTURE_POSTGRES_CONTAINER` | `visual-editor-postgres-1`. Empty runs the `psql` on your `PATH` instead. |
-| `FIXTURE_PAYLOAD_VERSION` | The `create-payload-app` version the site is made with. |
+| `FIXTURE_PAYLOAD_VERSION` | `3.96.0`. The Payload release the site runs, and the `create-payload-app` version that makes it. |
 | `E2E_FIXTURE_PORT` or `E2E_PORT` | `5900`, the port the site is built for and served on. |
 
 ## Pull requests

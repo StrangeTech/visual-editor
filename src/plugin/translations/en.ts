@@ -15,6 +15,8 @@ export const en = {
     pageDidNotLoad: "The page didn't load.",
     tryAgain: 'Try again',
     blockActionFailed: 'That section could not be changed: {{reason}}',
+    documentPanel: '{{label}} and its sections',
+    documentSettings: '{{label}} settings',
     done: 'Done',
     dragToReorder: 'Drag to move',
     duplicateBlock: 'Duplicate',

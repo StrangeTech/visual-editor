@@ -1,6 +1,6 @@
 {
   "name": "@strangetech/visual-editor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "license": "MIT",
   "description": "Click-to-edit for Payload CMS Live Preview: edit text, images, links and sections on the page.",
   "keywords": [
@@ -69,10 +69,10 @@
     "release": "node scripts/release.mjs"
   },
   "peerDependencies": {
-    "@payloadcms/ui": ">=3.94.1 <3.95.0",
+    "@payloadcms/ui": ">=3.94.1 <3.97.0",
     "jsdom": ">=26.0.0",
     "next": "^16.4.6",
-    "payload": ">=3.94.1 <3.95.0",
+    "payload": ">=3.94.1 <3.97.0",
     "react": "^19.2.9",
     "react-dom": "^19.2.9"
   },

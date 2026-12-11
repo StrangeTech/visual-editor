@@ -88,7 +88,7 @@ export const toProtocolRegions = (regions: ScannedRegion[]): PveRegion[] =>
 export type RegionRegistryOptions = {
   /** Debounce for mutation-triggered rescans, ms. */
   debounceMs?: number
-  /** Fires only when the region set changed (new/removed/re-identified regions). */
+  /** Fires only when the region set (new/removed/re-identified regions) or the set of scopes changed. */
   onChange?: (regions: ScannedRegion[]) => void
   /** Fires after every rescan, even if the region set is identical — elements may have been replaced. */
   onRescan?: (regions: ScannedRegion[]) => void
@@ -105,7 +105,7 @@ const isOverlayMutation = (mutation: MutationRecord): boolean => {
 
 /**
  * Live view of the page's marked regions. Rescans on DOM mutations (debounced)
- * and notifies `onChange` only when the region set actually changed.
+ * and notifies `onChange` only when the region set or the scopes actually changed.
  */
 export class RegionRegistry {
   private readonly debounceMs: number
@@ -163,13 +163,18 @@ export class RegionRegistry {
       clearTimeout(this.rescanTimer)
       this.rescanTimer = null
     }
-    // Next start() re-reports even if the region set is unchanged
+    // Next start() re-reports even if nothing changed
     this.lastSignature = null
   }
 
   private rescan(): void {
     this.scanned = scanRegions(this.root)
-    const signature = this.scanned.map((region) => region.regionId).join('\n')
+    // The scopes too: a header with no marked field has no region to tell it came or went. Sorted,
+    // as the admin only asks whether the page draws a document, never in what order
+    const signature = [
+      ...this.scanned.map((region) => region.regionId),
+      ...scanScopes(this.root).sort(),
+    ].join('\n')
     if (signature !== this.lastSignature) {
       this.lastSignature = signature
       this.onChange?.(this.scanned)

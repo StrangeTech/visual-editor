@@ -13,11 +13,28 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { distIsStale } from '../scripts/build.mjs'
 
 // @ts-expect-error plain ESM script without types
-import { fixtureDatabaseName } from '../scripts/website-template-fixture.mjs'
+import { fixtureDatabaseName, pinPayload } from '../scripts/website-template-fixture.mjs'
 // @ts-expect-error plain ESM script without types
 import { atLeast, onNpm, releaseRefusal, runGit, tagSource } from '../scripts/release.mjs'
 
 const uri = (name: string): string => `postgres://postgres:postgres@127.0.0.1:5435/${name}`
+
+describe('the fixture tests the Payload release it was asked for', () => {
+  it('sets Payload and every package released with it, and nothing else', () => {
+    expect(
+      pinPayload(
+        {
+          dependencies: { '@payloadcms/ui': '3.96.0', next: '16.4.6', payload: '3.96.0' },
+          devDependencies: { '@payloadcms/graphql': 'latest', vitest: '4.0.18' },
+        },
+        '3.95.0',
+      ),
+    ).toEqual({
+      dependencies: { '@payloadcms/ui': '3.95.0', next: '16.4.6', payload: '3.95.0' },
+      devDependencies: { '@payloadcms/graphql': '3.95.0', vitest: '4.0.18' },
+    })
+  })
+})
 
 describe('the fixture script drops only fixture databases', () => {
   it('takes a name that ends in _fixture', () => {

@@ -4,7 +4,7 @@ Click-to-edit for [Payload CMS](https://payloadcms.com) Live Preview. Your edito
 
 Free and MIT licensed. Built by [Strange Tech](https://strange.tech), a product, design and engineering studio in London and Dubai.
 
-> **Beta.** Tested on Payload 3.94 with Next 16, React 19 and Postgres, in Chromium and in WebKit, Safari's engine. Please [open an issue](https://github.com/StrangeTech/visual-editor/issues) for anything that breaks.
+> **Beta.** Tested on Payload 3.94 to 3.96 with Next 16, React 19 and Postgres, in Chromium and in WebKit, Safari's engine. Please [open an issue](https://github.com/StrangeTech/visual-editor/issues) for anything that breaks.
 
 ## What your editors get
 
@@ -25,7 +25,7 @@ Free and MIT licensed. Built by [Strange Tech](https://strange.tech), a product,
 
 ## Install
 
-You need a Payload 3.94 site on Next 16 and React 19, with Live Preview set up for the collections you want to edit. Then:
+You need a Payload 3.94, 3.95 or 3.96 site on Next 16 and React 19, with Live Preview set up for the collections you want to edit. Then:
 
 ```
 pnpm add @strangetech/visual-editor

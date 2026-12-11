@@ -34,9 +34,10 @@ const shortDate = (value: unknown): null | string => {
  * The panel's top level: the page's title, address and date; Page settings; the fields a failed
  * save left broken; every section, numbered and named, from the form's own rows, so the list is
  * there before the page connects and holds sections that draw nothing; Add section at the end, and
- * in the gap the pointer is on, here or on the page. A page with no sections says so. A
- * section moves by a drag on its entry or by keyboard, and a drag on the page shows here too; the
- * foot says where it is going.
+ * in the gap the pointer is on, here or on the page. A page with no sections says so; a document
+ * with no blocks field can never have one, so nothing here mentions them. A section moves by a
+ * drag on its entry or by keyboard, and a drag on the page shows here too; the foot says where it
+ * is going.
  */
 export const PageLevel = ({
   blockLabels,
@@ -56,6 +57,7 @@ export const PageLevel = ({
   pasteLabel,
   sectionsPath,
   selected,
+  settingsLabel,
   settingsSummary,
   t,
   title,
@@ -88,6 +90,8 @@ export const PageLevel = ({
   sectionsPath: null | string
   /** The section selected on the page. */
   selected: null | string
+  /** "Page settings", "Post settings". */
+  settingsLabel: string
   /** What Page settings holds, in words ("Title, SEO, Page address"). */
   settingsSummary: string
   t: PveTranslate
@@ -191,133 +195,137 @@ export const PageLevel = ({
         >
           <SettingsGlyph />
           <span className="pve-panel__entry-words">
-            <span className="pve-panel__entry-title">{t('pluginVisualEditor:pageSettings')}</span>
+            <span className="pve-panel__entry-title">{settingsLabel}</span>
             {settingsSummary ? <small>{settingsSummary}</small> : null}
           </span>
           <Chevron />
         </button>
-        <div className="pve-panel__group-label">
-          <span>{t('pluginVisualEditor:sectionsHeading')}</span>
-          <span>{sections.length}</span>
-        </div>
-        <ol
-          className="pve-panel__list"
-          data-pve-moving={moving ? '' : undefined}
-          ref={move.listRef}
-        >
-          {sections.map((section, index, all) => {
-            const path = `${sectionsPath}.${index}`
-            const kind = blockLabels[section.blockType] ?? section.blockType
-            return (
-              // A row id seen twice while the form settles keeps both entries apart
-              <li
-                key={
-                  all.findIndex((other) => other.id === section.id) === index
-                    ? section.id
-                    : `${section.id}:${index}`
-                }
-              >
-                {dropGap === index ? dropLine('above') : null}
-                <button
-                  aria-current={selected === path ? 'true' : undefined}
-                  className="pve-panel__entry"
-                  data-pve-moving-entry={moving?.from === index ? '' : undefined}
-                  data-pve-panel-entry={path}
-                  onClick={() => {
-                    if (!move.swallowClick()) {
-                      onOpenSection(path)
+        {sectionsPath ? (
+          <>
+            <div className="pve-panel__group-label">
+              <span>{t('pluginVisualEditor:sectionsHeading')}</span>
+              <span>{sections.length}</span>
+            </div>
+            <ol
+              className="pve-panel__list"
+              data-pve-moving={moving ? '' : undefined}
+              ref={move.listRef}
+            >
+              {sections.map((section, index, all) => {
+                const path = `${sectionsPath}.${index}`
+                const kind = blockLabels[section.blockType] ?? section.blockType
+                return (
+                  // A row id seen twice while the form settles keeps both entries apart
+                  <li
+                    key={
+                      all.findIndex((other) => other.id === section.id) === index
+                        ? section.id
+                        : `${section.id}:${index}`
                     }
-                  }}
-                  type="button"
-                  {...move.entryHandlers(index)}
-                >
-                  <b className="pve-num">{sectionNumber(index)}</b>
-                  <span className="pve-panel__entry-words">
-                    <span className="pve-panel__entry-title">{section.title ?? kind}</span>
-                    {section.title ? <small>{kind}</small> : null}
-                  </span>
-                  <Chevron />
-                </button>
-                {dropGap === all.length && index === all.length - 1 ? dropLine('below') : null}
-                {canAdd && index < all.length - 1 ? (
-                  <div
-                    className="pve-panel__gap"
-                    data-pve-panel-gap-zone={path}
-                    onMouseEnter={() => hover(path)}
-                    onMouseLeave={() => hover(null)}
                   >
-                    {shownGap === path ? (
-                      <span className={pasteLabel ? 'pve-panel__gap-pair' : undefined}>
-                        <button
-                          className="pve-panel__gap-add"
-                          data-pve-panel-gap={path}
-                          {...gapButton(path, () => onAddAfter(path))}
-                        >
-                          <Icon name="add" size={14} />
-                          {t('pluginVisualEditor:addBlock')}
-                        </button>
-                        {pasteLabel ? (
-                          <button
-                            className="pve-panel__gap-add"
-                            data-pve-panel-gap-paste={path}
-                            {...gapButton(path, () => onPaste(path))}
-                          >
-                            <Icon name="paste" size={14} />
-                            {pasteLabel}
-                          </button>
-                        ) : null}
+                    {dropGap === index ? dropLine('above') : null}
+                    <button
+                      aria-current={selected === path ? 'true' : undefined}
+                      className="pve-panel__entry"
+                      data-pve-moving-entry={moving?.from === index ? '' : undefined}
+                      data-pve-panel-entry={path}
+                      onClick={() => {
+                        if (!move.swallowClick()) {
+                          onOpenSection(path)
+                        }
+                      }}
+                      type="button"
+                      {...move.entryHandlers(index)}
+                    >
+                      <b className="pve-num">{sectionNumber(index)}</b>
+                      <span className="pve-panel__entry-words">
+                        <span className="pve-panel__entry-title">{section.title ?? kind}</span>
+                        {section.title ? <small>{kind}</small> : null}
                       </span>
+                      <Chevron />
+                    </button>
+                    {dropGap === all.length && index === all.length - 1 ? dropLine('below') : null}
+                    {canAdd && index < all.length - 1 ? (
+                      <div
+                        className="pve-panel__gap"
+                        data-pve-panel-gap-zone={path}
+                        onMouseEnter={() => hover(path)}
+                        onMouseLeave={() => hover(null)}
+                      >
+                        {shownGap === path ? (
+                          <span className={pasteLabel ? 'pve-panel__gap-pair' : undefined}>
+                            <button
+                              className="pve-panel__gap-add"
+                              data-pve-panel-gap={path}
+                              {...gapButton(path, () => onAddAfter(path))}
+                            >
+                              <Icon name="add" size={14} />
+                              {t('pluginVisualEditor:addBlock')}
+                            </button>
+                            {pasteLabel ? (
+                              <button
+                                className="pve-panel__gap-add"
+                                data-pve-panel-gap-paste={path}
+                                {...gapButton(path, () => onPaste(path))}
+                              >
+                                <Icon name="paste" size={14} />
+                                {pasteLabel}
+                              </button>
+                            ) : null}
+                          </span>
+                        ) : null}
+                      </div>
                     ) : null}
-                  </div>
+                  </li>
+                )
+              })}
+            </ol>
+            {sections.length === 0 ? (
+              <div className="pve-panel__empty" data-pve-panel-empty="">
+                <p>{t('pluginVisualEditor:noSectionsYet')}</p>
+                {canAdd ? (
+                  <button
+                    className="pve-panel__empty-add"
+                    data-pve-panel-add=""
+                    onClick={onAdd}
+                    type="button"
+                  >
+                    <Icon name="add" size={14} />
+                    {t('pluginVisualEditor:addBlock')}
+                  </button>
                 ) : null}
-              </li>
-            )
-          })}
-        </ol>
-        {sections.length === 0 ? (
-          <div className="pve-panel__empty" data-pve-panel-empty="">
-            <p>{t('pluginVisualEditor:noSectionsYet')}</p>
-            {canAdd ? (
-              <button
-                className="pve-panel__empty-add"
-                data-pve-panel-add=""
-                onClick={onAdd}
-                type="button"
-              >
-                <Icon name="add" size={14} />
-                {t('pluginVisualEditor:addBlock')}
-              </button>
+                {canAdd && pasteLabel ? (
+                  <button
+                    className="pve-panel__empty-add"
+                    data-pve-panel-paste=""
+                    onClick={() => onPaste(null)}
+                    type="button"
+                  >
+                    <Icon name="paste" size={14} />
+                    {pasteLabel}
+                  </button>
+                ) : null}
+              </div>
+            ) : canAdd ? (
+              <div className="pve-panel__adds">
+                <button className="pve-panel__add" data-pve-panel-add="" onClick={onAdd} type="button">
+                  <Icon name="add" size={14} />
+                  {t('pluginVisualEditor:addBlock')}
+                </button>
+                {pasteLabel ? (
+                  <button
+                    className="pve-panel__add"
+                    data-pve-panel-paste=""
+                    onClick={() => onPaste(null)}
+                    type="button"
+                  >
+                    <Icon name="paste" size={14} />
+                    {pasteLabel}
+                  </button>
+                ) : null}
+              </div>
             ) : null}
-            {canAdd && pasteLabel ? (
-              <button
-                className="pve-panel__empty-add"
-                data-pve-panel-paste=""
-                onClick={() => onPaste(null)}
-                type="button"
-              >
-                <Icon name="paste" size={14} />
-                {pasteLabel}
-              </button>
-            ) : null}
-          </div>
-        ) : canAdd ? (
-          <div className="pve-panel__adds">
-            <button className="pve-panel__add" data-pve-panel-add="" onClick={onAdd} type="button">
-              <Icon name="add" size={14} />
-              {t('pluginVisualEditor:addBlock')}
-            </button>
-            {pasteLabel ? (
-              <button
-                className="pve-panel__add"
-                data-pve-panel-paste=""
-                onClick={() => onPaste(null)}
-                type="button"
-              >
-                <Icon name="paste" size={14} />
-                {pasteLabel}
-              </button>
-            ) : null}
-          </div>
+          </>
         ) : null}
       </div>
       {/* Always there, so a screen reader hears each change to it */}

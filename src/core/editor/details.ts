@@ -1,7 +1,7 @@
 export type DetailsOpener = {
   /** Opens every <details> on the page, and any the page draws until `restore`. */
   open: () => void
-  /** Puts back each one it changed, open state and name. */
+  /** Puts back each one it changed: its open state, and its name unless the page gave it another. */
   restore: () => void
 }
 
@@ -65,11 +65,11 @@ export const createDetailsOpener = (doc: Document): DetailsOpener => {
       for (const [details, before] of changed) {
         details.open = before.open
       }
+      // The editor only ever lifts a name, so one that is here now is the page's own, given while
+      // editing: it stays, as it would have without the editor
       for (const [details, before] of changed) {
-        if (before.name !== null) {
+        if (before.name !== null && !details.hasAttribute('name')) {
           details.setAttribute('name', before.name)
-        } else {
-          details.removeAttribute('name')
         }
       }
       changed.clear()

@@ -102,8 +102,8 @@ describe.skipIf(!built && !required)('the packed package', () => {
     for (const [name, range] of Object.entries(manifest.peerDependencies)) {
       expect(range, name).not.toMatch(/^\d+\.\d+\.\d+$/)
     }
-    expect(manifest.peerDependencies.payload).toBe('>=3.94.1 <3.95.0')
-    expect(manifest.peerDependencies['@payloadcms/ui']).toBe('>=3.94.1 <3.95.0')
+    expect(manifest.peerDependencies.payload).toBe('>=3.94.1 <3.97.0')
+    expect(manifest.peerDependencies['@payloadcms/ui']).toBe('>=3.94.1 <3.97.0')
   })
 
   it("keeps 'use client' on exactly the files that have it in src", () => {

@@ -4,7 +4,7 @@
  * e2e suite.
  *
  *   node scripts/website-template-fixture.mjs
- *     Makes .fixtures/website from nothing, database included: create-payload-app 3.94.2's
+ *     Makes .fixtures/website from nothing, database included: create-payload-app 3.96.0's
  *     (FIXTURE_PAYLOAD_VERSION picks another) website template on Postgres, installed with pnpm,
  *     then the packed package from a tarball,
  *     `visual-editor init`, a production build and the template's own seed. Each step is a
@@ -26,7 +26,8 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fixtures = path.join(repo, '.fixtures')
 const site = path.join(fixtures, 'website')
 // FIXTURE_PAYLOAD_VERSION tries another Payload release: the weekly watch sets it
-const CREATE_PAYLOAD_APP = `create-payload-app@${process.env.FIXTURE_PAYLOAD_VERSION ?? '3.94.2'}`
+const PAYLOAD_VERSION = process.env.FIXTURE_PAYLOAD_VERSION ?? '3.96.0'
+const CREATE_PAYLOAD_APP = `create-payload-app@${PAYLOAD_VERSION}`
 // The Postgres container psql runs in; empty runs the psql on PATH instead, as on GitHub's runners
 const POSTGRES_CONTAINER = process.env.FIXTURE_POSTGRES_CONTAINER ?? 'visual-editor-postgres-1'
 const DATABASE_URI =
@@ -57,6 +58,21 @@ const commit = (message) => {
 const scrub = (text) =>
   text.split(repo).join('<repo>').split(process.env.HOME ?? '\u0000').join('~')
 
+/**
+ * Sets Payload and every package released with it to `version`. create-payload-app puts in the
+ * newest release whatever its own version is, so an older one would go untested unnoticed.
+ */
+export const pinPayload = (pkg, version) => {
+  for (const deps of [pkg.dependencies, pkg.devDependencies]) {
+    for (const name of Object.keys(deps ?? {})) {
+      if (name === 'payload' || name.startsWith('@payloadcms/')) {
+        deps[name] = version
+      }
+    }
+  }
+  return pkg
+}
+
 const createTemplate = (parent, name) => {
   mkdirSync(parent, { recursive: true })
   run(
@@ -80,7 +96,7 @@ const createTemplate = (parent, name) => {
   )
   const dir = path.join(parent, name)
   // The pnpm this repo uses (package.json packageManager), so pnpm 10 switches to it here too
-  const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'))
+  const pkg = pinPayload(JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')), PAYLOAD_VERSION)
   pkg.packageManager = JSON.parse(readFileSync(path.join(repo, 'package.json'), 'utf8')).packageManager
   writeFileSync(path.join(dir, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`)
   return dir

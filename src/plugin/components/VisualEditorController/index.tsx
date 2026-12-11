@@ -39,6 +39,7 @@ import {
   formHasPath,
 } from '../../utils/formFocus'
 import { docSwitchTarget } from '../../utils/docSwitch'
+import { documentWords } from '../../utils/documentWords'
 import { formSectionOp, formSectionOps } from '../../utils/formSectionOps'
 import { pageToFormPath } from '../../utils/pageFormPath'
 import { moveAnchor } from '../../utils/sectionMove'
@@ -181,7 +182,7 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
   // Global blocks referenced by slug from `blockReferences`
   const blocksMap = (config.blocksMap ?? {}) as BlocksMapLike
   const locale = useLocale()
-  const { t } = usePveTranslation()
+  const { i18n, t } = usePveTranslation()
   const shell = usePveShell()
   // Drawer-hosted documents render this controller too (the slot renders in
   // drawers) — there it must stay inert, it has no iframe to talk to
@@ -255,6 +256,13 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
   // The document's list of sections, which the panel lists from the form's own rows
   const sectionsPath = useMemo(() => sectionsFieldPath(schemaFields), [schemaFields])
   const panel = usePanelLevel({ getFields, sectionsPath })
+  const docWords = documentWords({
+    hasSections: sectionsPath !== null,
+    i18n,
+    label: docConfig && 'labels' in docConfig ? docConfig.labels?.singular : docConfig?.label,
+    slug: globalSlug ?? collectionSlug ?? '',
+    t,
+  })
 
   const greetedCanEdit = useRef<boolean | null>(null)
   const buildHello = (): PveMessagePayloads['hello'] => {
@@ -331,6 +339,7 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
   const { dialogs, handleOp } = useBlockOpHandler({
     blocksMap,
     canSave: canEdit,
+    documentName: docWords.name,
     enabledOps,
     history,
     inPanel: inShell,
@@ -952,6 +961,7 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
         // Keyed by the global alone: another field of the open global is revealed in the same
         // drawer, keeping what the editor has typed there (the drawer's focusPath effect)
         <GlobalDocDrawer
+          backLabel={docWords.name}
           focusPath={docSwitch.focusPath}
           focusRequest={docSwitch.request}
           globalSlug={docSwitch.global}
@@ -1042,6 +1052,7 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
             blockLabels={blockLabels}
             blocksMap={blocksMap}
             canEdit={canEdit}
+            docWords={docWords}
             entitySchemaPrefix={entitySchemaPrefix}
             fieldPermissions={docPermissions?.fields}
             gap={editorChrome.outline?.gap ? toFormPath(editorChrome.outline.gap) : null}

@@ -7,7 +7,8 @@ import { createDetailsOpener } from '../src/core/editor/details'
  * In edit mode every <details> on the page is open, so an answer in a closed FAQ
  * item can be seen, clicked and typed. A click on its summary opens the question's field instead of
  * toggling it. Leaving edit mode puts each one back as it was, `name` included: an exclusive
- * accordion keeps one item open per name, so the name is lifted while editing.
+ * accordion keeps one item open per name, so the name is lifted while editing. A name the page
+ * gives while editing is the page's own, so it stays.
  */
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -68,11 +69,15 @@ describe('every <details> is open while editing', () => {
     expect(el('b').open).toBe(true)
   })
 
-  it('takes away a name the page gave one while editing, which had none before', () => {
+  it('keeps a name the page gave one while editing, whether it was closed, open or had another', () => {
+    document.body.insertAdjacentHTML('beforeend', '<details id="f" open><summary>F</summary></details>')
     opener.open()
-    el('c').setAttribute('name', 'faq-2')
+    for (const id of ['a', 'c', 'f']) {
+      el(id).setAttribute('name', `new-${id}`)
+    }
     opener.restore()
-    expect(el('c').hasAttribute('name')).toBe(false)
+    expect(['a', 'c', 'f'].map((id) => el(id).getAttribute('name'))).toEqual(['new-a', 'new-c', 'new-f'])
+    expect(['a', 'c', 'f'].map((id) => el(id).open)).toEqual([false, false, true])
   })
 
   it('copes with one the page removed while editing', () => {

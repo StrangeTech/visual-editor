@@ -164,6 +164,44 @@ describe('initVisualEditing (site SDK end-to-end)', () => {
     expect(regions.some((region) => region.path === 'layout.0.subheading')).toBe(true)
   })
 
+  it('reports a document with no marked field that appears or goes, and only then', async () => {
+    teardown = initVisualEditing({ serverURL: ADMIN_ORIGIN })
+    sendFromAdmin('hello', helloPayload)
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 150))
+    const reported = () =>
+      outgoing(post)
+        .filter((message) => message.type === 'payload-visual-editor:regions')
+        .map((message) => (message.payload as { scopes: string[] }).scopes)
+    await settle()
+    post.mockClear()
+
+    // A header with no nav items, drawn late: its logo opens it, so the admin must know of it
+    document.body.insertAdjacentHTML('afterbegin', '<header data-pve-scope="global:header"></header>')
+    await settle()
+    expect(reported()).toEqual([['global:header', 'collection:pages;id:abc']])
+
+    // The scope put on an element already there
+    document.body.insertAdjacentHTML('beforeend', '<footer></footer>')
+    const footer = document.querySelector('footer')!
+    await settle()
+    expect(reported()).toHaveLength(1)
+    footer.setAttribute('data-pve-scope', 'global:footer')
+    await settle()
+    expect(reported()).toHaveLength(2)
+    expect(reported()[1]).toContain('global:footer')
+
+    // The same documents again, redrawn or in another order, are no news
+    document.querySelector('header')!.replaceWith(document.querySelector('header')!.cloneNode(true))
+    document.body.append(document.querySelector('header')!)
+    await settle()
+    expect(reported()).toHaveLength(2)
+
+    document.querySelector('header')!.remove()
+    await settle()
+    expect(reported()).toHaveLength(3)
+    expect(reported()[2]).not.toContain('global:header')
+  })
+
   it('flashes the page element on an admin focus message', () => {
     teardown = initVisualEditing({ serverURL: ADMIN_ORIGIN })
     sendFromAdmin('hello', helloPayload)

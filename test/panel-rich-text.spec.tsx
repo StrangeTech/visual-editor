@@ -203,6 +203,7 @@ describe('a rich-text field in the panel', () => {
           crumbs={[]}
           entitySchemaPrefix="collection.pages"
           fields={[heading, body]}
+          heading="Page settings"
           permissions={true}
           readOnly={false}
           schemaPath="pages"
