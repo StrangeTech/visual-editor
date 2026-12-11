@@ -16,6 +16,7 @@ import {
   useFormSubmitted,
   useServerFunctions,
 } from '../../internal/payload-internals'
+import { sameValue } from '../../utils/sameValue'
 import { collectValidationIssues, issueText } from '../../utils/validationIssues'
 
 /**
@@ -62,6 +63,9 @@ const valuesKey = (state: FormState): string =>
  * Payload's checking back on, so the list closes only when the fields are fixed. A check that
  * fails keeps the list as it was and runs again on the next edit or save; an answer about values
  * the editor has since changed is dropped and the current form checked instead.
+ *
+ * An entry whose error goes while its own value stays as it was may not be fixed, whatever else in
+ * the form changed: the list keeps it and asks the server in the same way.
  */
 export const ValidationWatcher = ({
   blockLabels,
@@ -103,13 +107,11 @@ export const ValidationWatcher = ({
   const mergedRef = useRef<FormState>({})
   /** The values a failed check was sent; the next edit away from them checks again. */
   const failedValues = useRef<null | string>(null)
-  /** The values the open list was last confirmed for, by a failed submit or a check. */
-  const confirmedValues = useRef<null | string>(null)
   /**
-   * What the list showed from the form before this render, to tell which entries a change took
-   * away; null while it showed a held list, which a check's answer replaces with authority.
+   * The open list as the form last marked it, with each field's value then, to tell an entry the
+   * editor fixed from one that only lost its error. A check's answer empties it: its word is final.
    */
-  const lastShown = useRef<null | ValidationIssue[]>(null)
+  const confirmed = useRef<{ issue: ValidationIssue; value: unknown }[]>([])
 
   const checkAgain = useLatestCallback(async (): Promise<void> => {
     const seq = ++checkSeq.current
@@ -144,6 +146,8 @@ export const ValidationWatcher = ({
         void checkAgain()
       } else {
         failedValues.current = valuesKey(formState)
+        // Nothing to hold: the next failed submit's errors must show
+        setHeld((now) => (now?.length ? now : null))
       }
       return
     }
@@ -151,12 +155,12 @@ export const ValidationWatcher = ({
       void checkAgain()
       return
     }
+    confirmed.current = []
     dispatchFields({
       type: 'MERGE_SERVER_STATE',
       prevStateRef: mergedRef,
       serverState: validityOnly(checked, getFields()),
     })
-    confirmedValues.current = valuesKey(formState)
     setHeld(null)
   })
 
@@ -172,54 +176,63 @@ export const ValidationWatcher = ({
     }
   }, [checkAgain, enabled, fields])
 
+  // The form's new fields reach this component one render after `submitted` and its own state do
+  // (use-context-selector hands them on after the commit). Until then the list stays as it is: read
+  // against the old fields, a check's answer would empty it for a moment.
+  const settled = fields === getFields()
+  // Payload's own check on change goes out with checking off until a submit fails. One sent just
+  // before a publish can answer after it and mark every field valid, the publish's errors with
+  // them. On a busy machine it can land in one render with an edit to another field, so each entry
+  // goes by its own field's value, never the whole form's.
+  const lost = confirmed.current
+    .filter(
+      ({ issue, value }) =>
+        !live.some((entry) => entry.path === issue.path) &&
+        issue.path in fields &&
+        sameValue(fields[issue.path]?.value, value),
+    )
+    .map(({ issue }) => issue)
+  const shown = held ?? (open ? (settled ? [...live, ...lost] : shownRef.current) : [])
+
   useEffect(() => {
-    const was = wasSubmitted.current
-    wasSubmitted.current = submitted
-    const before = lastShown.current
-    lastShown.current = held ? null : shownRef.current
     if (!enabled) {
+      wasSubmitted.current = submitted
       setOpen(false)
       setHeld(null)
-      confirmedValues.current = null
+      confirmed.current = []
       failedValues.current = null
       return
     }
-    if (open && was && !submitted) {
-      setHeld(shownRef.current)
+    if (open && !submitted) {
+      setHeld(shown)
       void checkAgain()
       return
     }
-    // Payload's own check on change goes out with checking off until a submit fails. One sent just
-    // before a publish can answer after it and mark every field valid, the publish's errors with
-    // them. With no edit since, nothing was fixed: hold the list and ask the server.
-    if (submitted && !held) {
-      const lost = open
-        ? (before ?? []).some((issue) => !live.some((entry) => entry.path === issue.path))
-        : !was && live.length === 0
-      if (
-        lost &&
-        (!open || valuesKey(copyForCheck(fields as FormState)) === confirmedValues.current)
-      ) {
-        if (open && before) {
-          setHeld(before)
-        }
-        void checkAgain()
-        return
-      }
+    if (!settled) {
+      return
+    }
+    const was = wasSubmitted.current
+    wasSubmitted.current = submitted
+    if (held) {
+      return
+    }
+    // A failed submit with no error to show may have lost them to that late check before the list
+    // drew: open it empty, so a save that lands meanwhile asks again too
+    if (lost.length > 0 || (submitted && !was && !open && live.length === 0)) {
+      setOpen(true)
+      setHeld(shown)
+      void checkAgain()
+      return
     }
     if (submitted && live.length > 0) {
-      // The list as it stands is accepted for these values, so a late check that takes an entry
-      // away with no edit since is checked again (one of two fixed, then the
-      // other cleared)
-      confirmedValues.current = valuesKey(copyForCheck(fields as FormState))
+      confirmed.current = live.map((issue) => ({ issue, value: fields[issue.path]?.value }))
       setOpen(true)
-    } else if (live.length === 0 && !held) {
+    } else if (live.length === 0) {
       setOpen(false)
-      confirmedValues.current = null
+      confirmed.current = []
     }
-  }, [checkAgain, enabled, fields, held, live, open, submitted])
+  }, [checkAgain, enabled, fields, held, live, open, settled, submitted])
 
-  const shown = held ?? (open ? live : [])
   shownRef.current = shown
   const signature = shown.map((issue) => `${issue.path}\u0000${issueText(issue)}`).join('\u0001')
   const report = useLatestCallback(() => onIssues(shownRef.current))
