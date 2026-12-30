@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 (unreleased)
+
+- Payload 3.97 is supported. npm refused to install the editor beside it.
+- The Fields to fix list no longer keeps an error on a hidden field after a publish goes through. It stayed until the page was reloaded.
+- When the connection drops for a moment, the Fields to fix list still shows the newest errors from a failed publish, and opens again once the fields can be checked.
+
 ## 0.3.1 (11 December 2026)
 
 - Payload 3.95 and 3.96 are supported. npm refused to install the editor beside them.
