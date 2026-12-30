@@ -19,12 +19,22 @@ const required = 'This field is required.'
 const state = {
   /** The fields as the watcher still has them, while the form already holds newer ones. */
   delivered: null as Fields | null,
+  /** The collection's `versions.drafts`. */
+  drafts: { autosave: true } as { autosave?: boolean; validate?: boolean } | false,
   fields: {} as Fields,
+  /** The document as the last save left it: a new object after each one. */
+  saved: {} as { _status?: string },
   submitted: false,
 }
 
+/**
+ * A `hidden` field. Payload leaves it out of every form state it builds, so it is in the form only
+ * once a failed publish names it.
+ */
+const hiddenPath = 'syncKey'
+
 /** The server's check: an empty heading or body is broken. */
-const check = (formState: Fields): { state: Fields } => ({
+const check = ({ [hiddenPath]: _hidden, ...formState }: Fields): { state: Fields } => ({
   state: Object.fromEntries(
     Object.entries(formState).map(([path, field]) => {
       const broken = /\.(heading|body)$/.test(path) && field.value === ''
@@ -55,6 +65,8 @@ vi.mock('../src/plugin/internal/payload-internals', () => ({
   useAllFormFields: () => [state.delivered ?? state.fields],
   useDocumentInfo: () => ({
     collectionSlug: 'pages',
+    data: state.saved,
+    docConfig: { slug: 'pages', versions: { drafts: state.drafts } },
     docPermissions: {},
     getDocPreferences: async () => ({}),
     id: 1,
@@ -144,19 +156,23 @@ describe('the list after autosave', () => {
   /**
    * What Payload does when a save goes through: checking off, then errors dropped. The fields come
    * through use-context-selector, which hands them on in a layout effect after the commit that
-   * turned `submitted` off, so the watcher sees the two one render apart.
+   * turned `submitted` off, so the watcher sees the two one render apart. An error on a field the
+   * server leaves out of the state stays.
    */
-  const autosave = async () => {
+  const save = async (doc: { _status?: string }) => {
+    state.saved = doc
     state.submitted = false
     await render()
     state.fields = Object.fromEntries(
-      Object.entries(state.fields).map(([path, { errorMessage: _m, valid: _v, ...field }]) => [
-        path,
-        field,
-      ]),
+      Object.entries(state.fields).map(([path, field]) => {
+        const { errorMessage: _m, valid: _v, ...rest } = field
+        return [path, path === hiddenPath ? field : rest]
+      }),
     )
     await render()
   }
+  const autosave = () => save({ _status: 'draft' })
+  const publish = () => save({ _status: 'published' })
 
   /** The editor types into a field; Payload's own check on change marks it. */
   const type = async (path: string, value: string) => {
@@ -173,6 +189,8 @@ describe('the list after autosave', () => {
     shown = []
     reports = []
     state.delivered = null
+    state.drafts = { autosave: true }
+    state.saved = { _status: 'draft' }
     root = createRoot(document.createElement('div'))
     // A failed publish: both fields broken
     state.fields = {
@@ -434,6 +452,141 @@ describe('the list after autosave', () => {
     }
     await render()
     expect(listed()).toEqual(['layout.0.heading'])
+  })
+
+  // The list closed after its check failed, and the next edit's retry is still out
+  it('opens the list when an autosave lands during the retry for a closed list', async () => {
+    await act(async () => root.unmount())
+    root = createRoot(document.createElement('div'))
+    state.submitted = false
+    state.fields = {
+      layout,
+      'layout.0.heading': { value: 'Hello' },
+      'layout.1.body': { value: 'Body' },
+    }
+    await render()
+
+    state.fields = { ...state.fields, 'layout.0.heading': { valid: true, value: '' } }
+    state.submitted = true
+    getFormState.mockRejectedValueOnce(new Error('offline'))
+    await render()
+    await render()
+    expect(getFormState).toHaveBeenCalledTimes(1)
+    expect(listed()).toEqual([])
+
+    const retry = deferred<{ state: Fields }>()
+    getFormState.mockReturnValueOnce(retry.promise)
+    await type('layout.1.body', 'Body text')
+    expect(getFormState).toHaveBeenCalledTimes(2)
+
+    getFormState.mockImplementation(async ({ formState }) => check(formState))
+    await autosave()
+    await act(async () => retry.resolve(check(state.fields)))
+    await render()
+    expect(listed()).toEqual(['layout.0.heading'])
+  })
+
+  describe('when a publish fails while the list is held after a failed check', () => {
+    const messages = () => shown.map((issue) => `${issue.path}: ${issue.message}`)
+
+    it('shows the new message of a field already on the list', async () => {
+      getFormState.mockRejectedValueOnce(new Error('offline'))
+      await autosave()
+      expect(getFormState).toHaveBeenCalledTimes(1)
+
+      state.fields = {
+        ...state.fields,
+        'layout.0.heading': { errorMessage: 'Already used.', valid: false, value: '' },
+      }
+      await render()
+      expect(messages()).toEqual([
+        'layout.0.heading: Already used.',
+        `layout.1.body: ${required}`,
+      ])
+      expect(getFormState).toHaveBeenCalledTimes(1)
+    })
+
+    // Payload adds the error to the list's field without naming the field in its own errorPaths
+    it('shows a list’s own new error beside the held one of a field in it', async () => {
+      const quotes = { errorPaths: [], rows: [{ id: 'q1' }], value: 1 }
+      state.fields = {
+        layout,
+        'layout.0.quotes': quotes,
+        'layout.0.quotes.0.name': { errorMessage: required, valid: false, value: '' },
+      }
+      await render()
+      getFormState.mockRejectedValueOnce(new Error('offline'))
+      await autosave()
+      expect(listed()).toEqual(['layout.0.quotes.0.name'])
+
+      state.fields = {
+        ...state.fields,
+        'layout.0.quotes': { ...quotes, errorMessage: 'Add 2 rows.', valid: false },
+      }
+      await render()
+      expect(listed()).toEqual(['layout.0.quotes', 'layout.0.quotes.0.name'])
+    })
+  })
+
+  describe('an error on a field the form doesn’t hold', () => {
+    beforeEach(async () => {
+      getFormState.mockImplementation(async ({ formState }) => check(formState))
+      state.fields = {
+        layout,
+        'layout.0.heading': { valid: true, value: 'Hello' },
+        [hiddenPath]: { errorMessage: required, valid: false, value: null },
+      }
+      await render()
+      expect(listed()).toEqual([hiddenPath])
+    })
+
+    it('stays through an autosave, which validates nothing, and leaves once a publish goes through', async () => {
+      await autosave()
+      expect(getFormState).toHaveBeenCalledTimes(1)
+      expect(listed()).toEqual([hiddenPath])
+
+      await publish()
+      expect(listed()).toEqual([])
+      expect(state.fields[hiddenPath]!.valid).toBe(true)
+    })
+
+    it('comes back when a later publish names it again', async () => {
+      await publish()
+      expect(listed()).toEqual([])
+
+      state.submitted = true
+      state.fields = {
+        ...state.fields,
+        [hiddenPath]: { errorMessage: required, valid: false, value: null },
+      }
+      await render()
+      expect(listed()).toEqual([hiddenPath])
+    })
+
+    // Payload turns checking off after a draft save that failed too
+    it('stays when a draft save of a published document fails', async () => {
+      await act(async () => root.unmount())
+      root = createRoot(document.createElement('div'))
+      state.saved = { _status: 'published' }
+      state.submitted = true
+      await render()
+      expect(listed()).toEqual([hiddenPath])
+
+      state.submitted = false
+      await render()
+      await render()
+      expect(getFormState).toHaveBeenCalledTimes(1)
+      expect(listed()).toEqual([hiddenPath])
+    })
+
+    it.each([
+      ['has no drafts', false as const, {}],
+      ['validates its drafts', { validate: true }, { _status: 'draft' }],
+    ])('leaves after any save when the collection %s', async (_name, drafts, doc) => {
+      state.drafts = drafts
+      await save(doc)
+      expect(listed()).toEqual([])
+    })
   })
 
   // The edited field's own check hasn't run yet, and the late answer says nothing about its new value

@@ -121,7 +121,7 @@ When a save or publish fails validation, the full-screen view lists every broken
 
 One click on an entry opens the field as a click on the page would: the page scrolls to it and its popover opens with focus in the field. A field the page doesn't draw opens from its section; one outside the sections opens in the side form. The list follows Payload's checks as fields are fixed and closes when none are left.
 
-Payload forgets every error after any save that goes through, autosave included. While the list is open, a save like that holds the list, asks the server to check the form again (`getFormState`, merging only each field's validity) and turns Payload's checking back on, so the list closes only when the fields are fixed. The edit view keeps Payload's own error marks and has no list.
+Payload forgets every error after any save that goes through, autosave included. While the list is open, a save like that holds the list, asks the server to check the form again (`getFormState`, merging only each field's validity) and turns Payload's checking back on, so the list closes only when the fields are fixed. Payload leaves `hidden` and `admin.disabled` fields out of the form, so that check can't say whether an error on one is fixed: it stays listed until a save the server validates goes through (a publish, or any save where drafts are off or validated). The edit view keeps Payload's own error marks and has no list.
 
 ## Updating
 

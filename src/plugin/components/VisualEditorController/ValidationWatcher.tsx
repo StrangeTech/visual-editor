@@ -2,7 +2,11 @@
 
 import type { FormState } from 'payload'
 
-import { deepCopyObjectSimpleWithoutReactComponents } from 'payload/shared'
+import {
+  deepCopyObjectSimpleWithoutReactComponents,
+  hasDraftsEnabled,
+  hasDraftValidationEnabled,
+} from 'payload/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { FormRowsLike } from '../../utils/blockOps'
@@ -98,6 +102,10 @@ const follow = (entries: Entry[], fields: ValidationFormState): Entry[] =>
  * An entry whose error goes while its own value stays as it was may not be fixed, whatever else in
  * the form changed: the list keeps it and asks the server in the same way. An entry belongs to its
  * row: it moves with it and goes when the row is removed.
+ *
+ * Payload keeps some fields out of the form (`hidden`, `admin.disabled`), so neither a save nor the
+ * check says anything about an error on one. Only a save the server validated shows it is fixed; a
+ * draft usually isn't validated, so the entry stays through those.
  */
 export const ValidationWatcher = ({
   blockLabels,
@@ -117,7 +125,15 @@ export const ValidationWatcher = ({
   const [fields] = useAllFormFields() as unknown as [ValidationFormState]
   const submitted = useFormSubmitted()
   const { dispatchFields, getFields, setSubmitted } = useForm()
-  const { collectionSlug, docPermissions, getDocPreferences, globalSlug, id } = useDocumentInfo()
+  const {
+    collectionSlug,
+    data: savedDoc,
+    docConfig,
+    docPermissions,
+    getDocPreferences,
+    globalSlug,
+    id,
+  } = useDocumentInfo()
   const { getFormState } = useServerFunctions()
 
   const collect = useCallback(
@@ -145,6 +161,33 @@ export const ValidationWatcher = ({
    * lost its error. A check's answer empties it: its word is final.
    */
   const confirmed = useRef<Entry[]>([])
+  /** The last save already seen: a draft save that fails turns checking off too, but saves nothing. */
+  const seenSave = useRef(savedDoc)
+
+  /**
+   * After a save the server validated, an error still in the form is at a path the form doesn't
+   * hold: the save rebuilt every other field without one. The save shows it is fixed.
+   */
+  const clearLeftOver = (): void => {
+    const validated =
+      docConfig &&
+      (!hasDraftsEnabled(docConfig) ||
+        hasDraftValidationEnabled(docConfig) ||
+        savedDoc?._status === 'published')
+    if (savedDoc === seenSave.current || !validated) {
+      return
+    }
+    const leftOver = Object.entries(getFields()).filter(
+      ([, field]) => field.valid === false && field.passesCondition !== false,
+    )
+    dispatchFields({
+      type: 'MERGE_SERVER_STATE',
+      prevStateRef: mergedRef,
+      serverState: Object.fromEntries(
+        leftOver.map(([path]) => [path, { errorMessage: undefined, valid: true }]),
+      ),
+    })
+  }
 
   const checkAgain = useLatestCallback(async (): Promise<void> => {
     const seq = ++checkSeq.current
@@ -205,9 +248,11 @@ export const ValidationWatcher = ({
       failedValues.current !== null &&
       valuesKey(copyForCheck(fields as FormState)) !== failedValues.current
     ) {
+      // A closed list is held empty meanwhile, so a save that lands during the check asks again
+      setHeld((now) => now ?? (open ? null : []))
       void checkAgain()
     }
-  }, [checkAgain, enabled, fields])
+  }, [checkAgain, enabled, fields, open])
 
   // The form's new fields reach this component one render after `submitted` and its own state do
   // (use-context-selector hands them on after the commit). Until then the list stays as it is: read
@@ -223,14 +268,17 @@ export const ValidationWatcher = ({
       !live.some((issue) => issue.path === path) &&
       (sameValue(fields[path]?.value, value) || fields[path]?.errorMessage),
   )
-  /** The form's own errors, and these entries marked broken again where their rows are now. */
+  /**
+   * The form's own errors, and these entries marked broken again where their rows are now. The
+   * form's own go last: they are newer, so a failed publish's message replaces the one held.
+   */
   const withEntries = (entries: Entry[]): ValidationIssue[] =>
     entries.length === 0
       ? live
       : collect({
           ...fields,
           ...Object.fromEntries(
-            entries.map(({ message, path }) => [
+            [...entries, ...live].map(({ message, path }) => [
               path,
               { ...fields[path], errorMessage: message, errorPaths: [path], valid: false },
             ]),
@@ -253,10 +301,15 @@ export const ValidationWatcher = ({
       failedValues.current = null
       return
     }
-    if (open && !submitted) {
+    if ((open || held) && !submitted) {
+      clearLeftOver()
+      seenSave.current = savedDoc
       setHeld(entriesOf(shown, fields))
       void checkAgain()
       return
+    }
+    if (!open) {
+      seenSave.current = savedDoc
     }
     if (!settled) {
       return

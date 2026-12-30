@@ -6,7 +6,7 @@ For a developer adding the editor to a Payload 3 site. It takes about 20 minutes
 
 - Node 22.23.5 or later in 22, 24.22.3 or later in 24, or 26.13.1 or later: Payload's own minimums. Check with `node --version`.
 - pnpm 10, or npm (see "With npm").
-- A Payload 3.94, 3.95 or 3.96 site on Next 16 and React 19. To start from nothing, see "A fresh website template" at the end, then come back.
+- A Payload 3.94, 3.95, 3.96 or 3.97 site on Next 16 and React 19. To start from nothing, see "A fresh website template" at the end, then come back.
 
 ## 1. Install the package
 
@@ -16,7 +16,7 @@ Commit your work first, so the next steps show you exactly what changed. Then:
 pnpm add @strangetech/visual-editor
 ```
 
-Nothing builds during the install: the package holds the built files, with no install scripts. You may see peer dependency warnings if your Payload is older than 3.94.1 or newer than 3.96; the editor is tested on 3.94 to 3.96 only.
+Nothing builds during the install: the package holds the built files, with no install scripts. You may see peer dependency warnings if your Payload is older than 3.94.1 or newer than 3.97; the editor is tested on 3.94 to 3.97 only.
 
 ## 2. Run `init`
 
@@ -87,7 +87,7 @@ npm install @strangetech/visual-editor
 npx visual-editor init
 ```
 
-npm stops the install when your Payload is outside the peer range (3.94.1 to 3.96). Add `--legacy-peer-deps` to install anyway; the editor is tested on 3.94 to 3.96 only.
+npm stops the install when your Payload is outside the peer range (3.94.1 to 3.97). Add `--legacy-peer-deps` to install anyway; the editor is tested on 3.94 to 3.97 only.
 
 ## Removing it
 
@@ -112,7 +112,7 @@ docker run -d --name payload-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postg
 Then create the site and install it:
 
 ```
-npx create-payload-app@3.96.0 --version 3.96.0 -n my-site -t website --db postgres --db-connection-string postgres://postgres:postgres@127.0.0.1:5432/postgres --use-pnpm --no-agent
+npx create-payload-app@3.97.0 --version 3.97.0 -n my-site -t website --db postgres --db-connection-string postgres://postgres:postgres@127.0.0.1:5432/postgres --use-pnpm --no-agent
 cd my-site
 ```
 
