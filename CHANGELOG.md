@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.3 (unreleased)
+## 0.3.3 (1 January 2027)
 
 - **Changed:** in the full-screen view, clicking a section on the page no longer puts the cursor in the panel's first field. The section opens in the panel and the page keeps focus. Press Enter to go to the section's first field. Opening a section from the panel's list still goes straight to that field.
 - Cmd/Ctrl+C and V act on the section you clicked. The panel could take focus from the page first, and nothing was copied or pasted. After a paste, click a section on the page before you paste again.
