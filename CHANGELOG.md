@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.3.2 (unreleased)
+## 0.3.3 (unreleased)
+
+- **Changed:** in the full-screen view, clicking a section on the page no longer puts the cursor in the panel's first field. The section opens in the panel and the page keeps focus. Press Enter to go to the section's first field. Opening a section from the panel's list still goes straight to that field.
+- Cmd/Ctrl+C and V act on the section you clicked. The panel could take focus from the page first, and nothing was copied or pasted. After a paste, click a section on the page before you paste again.
+- The arrow keys step through the page's fields and sections without leaving the page, so Cmd/Ctrl+C copies the section they reach. Focus moved to the panel at the first section.
+- When you click another section, the panel no longer goes back to the one selected before, or to one you have just pasted.
+
+## 0.3.2 (30 December 2026)
 
 - Payload 3.97 is supported. npm refused to install the editor beside it.
 - The Fields to fix list no longer keeps an error on a hidden field after a publish goes through. It stayed until the page was reloaded.
