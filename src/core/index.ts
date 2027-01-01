@@ -29,6 +29,7 @@ import { createPendingFields } from './editor/pendingFields'
 import { createRowDrag } from './editor/rowDrag'
 import { createSelection } from './editor/selection'
 import { createTimers } from './editor/timers'
+import { onePerPage } from './onePerPage'
 import { RowChip } from './overlay/chips'
 import { OverlayRenderer } from './overlay/index'
 import { EmptyFieldPlaceholders } from './overlay/emptyFields'
@@ -90,17 +91,22 @@ const isChrome = (value: unknown): value is PveChrome =>
   typeof (value as PveChrome).actionsOnPage === 'boolean'
 
 /**
- * Entry point for the site SDK. Wires bridge + scanner + overlay; stays fully
- * inert until the admin sends a valid `hello`. Returns a teardown function.
+ * Entry point for the site SDK. Stays fully inert until the admin sends a valid `hello`.
+ * Returns a teardown function. One editor runs per page: with one running already, a start only
+ * waits, and takes over if that one is torn down (see `onePerPage`).
  */
-export const initVisualEditing = (options: VisualEditingOptions): (() => void) => {
+export const initVisualEditing = (options: VisualEditingOptions): (() => void) =>
+  onePerPage(window, () => startVisualEditing(options))
+
+/** Wires bridge + scanner + overlay. Returns its teardown, or null when it can't start. */
+const startVisualEditing = (options: VisualEditingOptions): (() => void) | null => {
   let bridge: SiteBridge
   try {
     bridge = new SiteBridge({ draft: options.draft, serverURL: options.serverURL })
   } catch {
     // A bad serverURL must not take the page down with it; the editor just never connects
     console.warn(`${LOG_PREFIX} serverURL "${options.serverURL}" is not a URL; the visual editor is off.`)
-    return () => {}
+    return null
   }
   const overlay = new OverlayRenderer()
 

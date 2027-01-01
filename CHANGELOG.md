@@ -7,6 +7,7 @@
 - The arrow keys step through the page's fields and sections without leaving the page, so Cmd/Ctrl+C copies the section they reach. Focus moved to the panel at the first section.
 - When you click another section, the panel no longer goes back to the one selected before, or to one you have just pasted.
 - `visual-editor init` writes `collection` on `<EditableBlocks>` when a route shows another collection's sections, such as posts, and asks for it when it can't tell. It wrote none, so the editor took the document for a page: its sections couldn't be clicked, and a click could ask to open the page with the same ID. If `init` has already wrapped such a route, add it yourself: `<EditableBlocks collection="posts" doc={post} path="layout">`. Nothing changes for pages.
+- A page with both `<VisualEditing>` and `<VisualEditorScript />` starts one editor. It started two, which drew every outline twice and sent each click to the admin twice. You don't need to take either out.
 
 ## 0.3.2 (30 December 2026)
 

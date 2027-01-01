@@ -19,7 +19,7 @@ A site regenerates its import map (`payload generate:importmap`) after the plugi
 
 A site installs the package from npm and runs `visual-editor init`: [INSTALL.md](INSTALL.md). Installs read `dist`, while the unit tests here read `src`.
 
-Such a site loads the page SDK with `<VisualEditorScript />` in its root layout, a server component that renders a script tag for `/api/visual-editor/sdk.js` in draft mode only. The plugin serves that script, which the build bundles with esbuild. From `src` the endpoint answers 404: a site that uses the sources loads the SDK through `<VisualEditing>` instead.
+Such a site loads the page SDK with `<VisualEditorScript />` in its root layout, a server component that renders a script tag for `/api/visual-editor/sdk.js` in draft mode only. The plugin serves that script, which the build bundles with esbuild. From `src` the endpoint answers 404: a site that uses the sources loads the SDK through `<VisualEditing>` instead. With both on a page, the first to start runs and the other waits, and takes over if the first is torn down (`src/core/onePerPage.ts`).
 
 ## Marking up a page
 

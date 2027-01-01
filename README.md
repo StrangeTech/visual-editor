@@ -107,7 +107,7 @@ useEffect(() => {
 
 ### The page script
 
-`init` adds `<VisualEditorScript />` to your frontend layout. It needs no props when the admin and the site are one app.
+`init` adds `<VisualEditorScript />` to your frontend layout. It does the same job as `<VisualEditing>`, so a site needs only one of them. With both, one editor runs. It needs no props when the admin and the site are one app.
 
 | Prop | Default | What it does |
 |---|---|---|
