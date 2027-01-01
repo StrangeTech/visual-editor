@@ -212,7 +212,7 @@ const schemaGen: Gen<Built> = (next) => {
 const elementChain = (ids: string[]): Element => {
   let parent: Element | null = null
   for (const id of ids) {
-    parent = { id, parentElement: parent, getAttribute: () => null } as unknown as Element
+    parent = { parentElement: parent, getAttribute: (name: string) => (name === 'id' ? id : null) } as unknown as Element
   }
   return parent!
 }
