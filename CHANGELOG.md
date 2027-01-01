@@ -10,6 +10,7 @@
 - A page with both `<VisualEditing>` and `<VisualEditorScript />` starts one editor. It started two, which drew every outline twice and sent each click to the admin twice. You don't need to take either out.
 - **Changed:** `visual-editor check` lists rich text that holds a block, such as a banner in a post, as not marked when its own paragraphs are on the page. It said not shown, though nobody could click it, and it could hide another field with the same words. `check` can now exit with 1 on a site where it exited with 0, which fails a CI job that runs it. Mark the rich text by hand to clear it.
 - In Safari, a page keeps its section buttons and outlines when the preview moves to another page and back without a full load. The editor connected again but wasn't told what to mark.
+- The rich text toolbar no longer covers the first line in the field popover. In the panel it sat against the text.
 
 ## 0.3.2 (30 December 2026)
 
