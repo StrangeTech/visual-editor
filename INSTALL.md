@@ -33,6 +33,12 @@ On Payload's website template it changes four files, and prints each one:
 
 On another site the number can differ. `init` looks at every route outside the admin that renders `<RenderBlocks>`, and adds the script only when exactly one layout renders `<body>`. Where it can't make a change safely, it prints the lines to add by hand, or stops and says what it couldn't read in the config.
 
+`<EditableBlocks>` takes its document as one of `pages`. On a route for another collection, `init` adds `collection` when the route's own query names it, and asks you to add it when it can't tell:
+
+```tsx
+<EditableBlocks collection="posts" doc={post} path="layout">
+```
+
 Then it runs the Live Preview check and lists anything that would stop the editor working, each with a fix: a collection with drafts but no Live Preview URL, a previewed collection with drafts off, no route that turns on draft mode, or a header that stops the admin framing your pages (`X-Frame-Options: DENY`, `frame-ancestors 'none'`).
 
 Useful to know:

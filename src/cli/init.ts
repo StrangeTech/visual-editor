@@ -324,6 +324,7 @@ export function init(options: InitOptions): InitResult {
         )
       }
       changes.push({ after: result.text, before, file, message: result.message })
+      if (result.note) notes.push(`${rel(cwd, file)}: ${result.note}`)
     } else {
       unchanged.push(`  ${rel(cwd, file)}: ${result.message}`)
     }

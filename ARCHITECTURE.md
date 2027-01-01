@@ -82,7 +82,7 @@ import { EditableBlocks } from '@strangetech/visual-editor/editable'
 </EditableBlocks>
 ```
 
-`<EditableBlocks>` renders a `display: contents` element in draft mode with the editor on, and the children unchanged otherwise. A site whose CSS picks its blocks as direct children of the article (`article > div`, Tailwind `space-y-*`) can look different in the editor. `visual-editor init` adds it to a route shaped like Payload's website template, and prints the lines to add by hand otherwise.
+`<EditableBlocks>` renders a `display: contents` element in draft mode with the editor on, and the children unchanged otherwise. A site whose CSS picks its blocks as direct children of the article (`article > div`, Tailwind `space-y-*`) can look different in the editor. `visual-editor init` adds it to a route shaped like Payload's website template, and prints the lines to add by hand otherwise. `collection` defaults to `pages`; `init` follows the document back to its `payload.find` or `findByID` in the file (`src/cli/documentCollection.ts`) and writes any other collection it is certain of, or prints a line asking for it.
 
 ## `visual-editor check`
 
