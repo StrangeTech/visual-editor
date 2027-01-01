@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The full-screen view's top bar stays on one row in a window 1024px wide or narrower. Its buttons stacked up and spilled over the page.
+
 ## 0.3.3 (unreleased)
 
 - **Changed:** in the full-screen view, clicking a section on the page no longer puts the cursor in the panel's first field. The section opens in the panel and the page keeps focus. Press Enter to go to the section's first field. Opening a section from the panel's list still goes straight to that field.
