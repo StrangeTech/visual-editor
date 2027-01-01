@@ -9,6 +9,7 @@
 - `visual-editor init` writes `collection` on `<EditableBlocks>` when a route shows another collection's sections, such as posts, and asks for it when it can't tell. It wrote none, so the editor took the document for a page: its sections couldn't be clicked, and a click could ask to open the page with the same ID. If `init` has already wrapped such a route, add it yourself: `<EditableBlocks collection="posts" doc={post} path="layout">`. Nothing changes for pages.
 - A page with both `<VisualEditing>` and `<VisualEditorScript />` starts one editor. It started two, which drew every outline twice and sent each click to the admin twice. You don't need to take either out.
 - **Changed:** `visual-editor check` lists rich text that holds a block, such as a banner in a post, as not marked when its own paragraphs are on the page. It said not shown, though nobody could click it, and it could hide another field with the same words. `check` can now exit with 1 on a site where it exited with 0, which fails a CI job that runs it. Mark the rich text by hand to clear it.
+- In Safari, a page keeps its section buttons and outlines when the preview moves to another page and back without a full load. The editor connected again but wasn't told what to mark.
 
 ## 0.3.2 (30 December 2026)
 

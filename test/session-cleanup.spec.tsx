@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, useRef } from 'react'
+import { act, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
+import { createPveMessage } from '../src/core'
 import { useAdminBridgeSession } from '../src/plugin/components/VisualEditorController/useAdminBridgeSession'
 
 /**
@@ -20,9 +21,9 @@ const iframe = {
   removeEventListener: () => {},
 }
 
-const Session = () => {
+const Session = ({ onConnected }: { onConnected?: (connected: boolean) => void }) => {
   const iframeRef = useRef(iframe as unknown as HTMLIFrameElement)
-  useAdminBridgeSession({
+  const { connected } = useAdminBridgeSession({
     buildHello: () => ({
       docs: [],
       editMode: true,
@@ -35,6 +36,7 @@ const Session = () => {
     onMessage: () => {},
     onSessionStart: () => {},
   })
+  useEffect(() => onConnected?.(connected), [connected, onConnected])
   return null
 }
 
@@ -52,5 +54,39 @@ describe('the admin session ending', () => {
       }),
       'http://localhost:3000',
     )
+  })
+})
+
+/**
+ * After a client navigation the page can answer the new hello before React has rendered. What the
+ * admin sends once per session (the values automatic markup reads) waits for `connected` to go
+ * false, so a page that answered that fast was never sent them and lost its section buttons.
+ */
+describe('a page that starts again and answers at once', () => {
+  it('is disconnected before it is connected again', async () => {
+    const seen: boolean[] = []
+    const onConnected = (connected: boolean) => void seen.push(connected)
+    const receive = (type: string, sessionId: string, payload: unknown) =>
+      window.dispatchEvent(
+        Object.assign(new Event('message'), {
+          data: createPveMessage(type as 'hello-ack', sessionId, payload as never),
+          origin: 'http://localhost:3000',
+          source: iframe.contentWindow,
+        }),
+      )
+    // The fastest page there is: it answers the hello as it is sent
+    postMessage.mockImplementation((message: { sessionId: string; type: string }) => {
+      if (message.type === 'payload-visual-editor:hello') {
+        receive('hello-ack', message.sessionId, { draft: true, sdkVersion: '0.0.0' })
+      }
+    })
+
+    const root = createRoot(document.createElement('div'))
+    await act(async () => root.render(<Session onConnected={onConnected} />))
+    seen.length = 0
+    await act(async () => void receive('ready', '', null))
+    expect(seen).toEqual([false, true])
+    postMessage.mockReset()
+    await act(async () => root.unmount())
   })
 })

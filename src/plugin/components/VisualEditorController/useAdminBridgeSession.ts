@@ -49,10 +49,18 @@ export const useAdminBridgeSession = ({
 }: AdminBridgeSessionOptions): AdminBridgeSession => {
   const [connected, setConnected] = useState(false)
   const [previewIsPublished, setPreviewIsPublished] = useState(false)
+  const [restarts, setRestarts] = useState(0)
   const bridgeRef = useRef<AdminBridge | null>(null)
   const hello = useLatestCallback(buildHello)
   const handleMessage = useLatestCallback(onMessage)
   const sessionStart = useLatestCallback(onSessionStart)
+
+  const startSession = useLatestCallback((): void => {
+    setConnected(false)
+    setPreviewIsPublished(false)
+    sessionStart()
+    bridgeRef.current?.startSession(hello())
+  })
 
   const targetOrigin = useMemo(() => {
     if (!loadedURL) {
@@ -73,7 +81,7 @@ export const useAdminBridgeSession = ({
     const bridge: AdminBridge = new AdminBridge({
       getTargetWindow: () => iframeRef.current?.contentWindow,
       // A soft navigation in the preview remounts the SDK without a `load`
-      onReady: () => startSession(),
+      onReady: () => restartSession(),
       targetOrigin,
     })
     bridgeRef.current = bridge
@@ -90,17 +98,15 @@ export const useAdminBridgeSession = ({
       handleMessage(message)
     })
 
-    const startSession = (): void => {
+    const restartSession = (): void => {
       setConnected(false)
-      setPreviewIsPublished(false)
-      sessionStart()
-      bridge.startSession(hello())
+      setRestarts((count) => count + 1)
     }
     startSession()
-    iframe?.addEventListener('load', startSession)
+    iframe?.addEventListener('load', restartSession)
 
     return () => {
-      iframe?.removeEventListener('load', startSession)
+      iframe?.removeEventListener('load', restartSession)
       // Leave the page out of edit mode: nothing here answers it once this unmounts (a crash
       // caught by the controller's boundary, or the preview closing)
       bridge.send('edit-mode', { enabled: false })
@@ -109,7 +115,15 @@ export const useAdminBridgeSession = ({
       bridgeRef.current = null
       setConnected(false)
     }
-  }, [debug, enabled, handleMessage, hello, iframeRef, loadedURL, sessionStart, targetOrigin])
+  }, [debug, enabled, handleMessage, iframeRef, loadedURL, startSession, targetOrigin])
+
+  // The hello goes out once the disconnect has rendered. The page can answer before the next render,
+  // and then `connected` never went false: what is sent once per session missed the new page.
+  useEffect(() => {
+    if (restarts > 0) {
+      startSession()
+    }
+  }, [restarts, startSession])
 
   const send = useCallback(<T extends PveMessageType>(type: T, payload: PveMessagePayloads[T]): void => {
     bridgeRef.current?.send(type, payload)
