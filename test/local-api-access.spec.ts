@@ -2,6 +2,10 @@
  * The edit gate fails closed: the editor never reads or writes with `overrideAccess`. Every Payload
  * Local API call in its source passes `overrideAccess: false`, so access checks run as the
  * signed-in editor. Read from the syntax tree, not a regex over the source.
+ *
+ * It reads only direct calls, `payload.find({ ... })` or `req.payload.find({ ... })`. One through an
+ * alias (`const p = req.payload`), a destructured method or `payload['find']` is not checked, so a
+ * pass says nothing about those.
  */
 import fs from 'node:fs'
 import path from 'node:path'
