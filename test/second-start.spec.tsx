@@ -139,6 +139,24 @@ describe('a second start on the same page', () => {
     expect(await answers()).toEqual(ONE)
   })
 
+  it('a start that names another address leaves the one that can connect its place, in either order', async () => {
+    const elsewhere = { draft: true, serverURL: 'https://www.example.com' }
+    const wrong = start(first, elsewhere)
+    const right = start(second)
+    expect(await answers()).toEqual(ONE)
+    wrong()
+    right()
+    start(second)
+    start(first, elsewhere)
+    expect(await answers()).toEqual(ONE)
+  })
+
+  it("the page's own address written out is the same as leaving it out: one editor", async () => {
+    start(first, { draft: true, serverURL: `${window.location.origin}/admin` })
+    start(second)
+    expect(await answers()).toEqual(ONE)
+  })
+
   it('a redraw of the page is read once, by the editor that is running', async () => {
     start(first)
     start(second)

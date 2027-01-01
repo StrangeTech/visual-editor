@@ -20,7 +20,7 @@ import type { PveChrome, PveClipboardState, PveOverlayStrings } from './protocol
 import type { ScannedRegion } from './scanner'
 
 import { createAutoMapper } from './auto/mapper'
-import { SiteBridge } from './bridge'
+import { adminOriginOf, SiteBridge } from './bridge'
 import { createBlockOps } from './editor/blockOps'
 import { createDetailsOpener } from './editor/details'
 import { createDocAccess } from './editor/docAccess'
@@ -92,22 +92,24 @@ const isChrome = (value: unknown): value is PveChrome =>
 
 /**
  * Entry point for the site SDK. Stays fully inert until the admin sends a valid `hello`.
- * Returns a teardown function. One editor runs per page: with one running already, a start only
- * waits, and takes over if that one is torn down (see `onePerPage`).
+ * Returns a teardown function. One editor runs per page for each admin address: with one running
+ * already, a start only waits, and takes over if that one is torn down (see `onePerPage`).
  */
-export const initVisualEditing = (options: VisualEditingOptions): (() => void) =>
-  onePerPage(window, () => startVisualEditing(options))
-
-/** Wires bridge + scanner + overlay. Returns its teardown, or null when it can't start. */
-const startVisualEditing = (options: VisualEditingOptions): (() => void) | null => {
-  let bridge: SiteBridge
+export const initVisualEditing = (options: VisualEditingOptions): (() => void) => {
+  let adminOrigin: string
   try {
-    bridge = new SiteBridge({ draft: options.draft, serverURL: options.serverURL })
+    adminOrigin = adminOriginOf(options.serverURL, window)
   } catch {
     // A bad serverURL must not take the page down with it; the editor just never connects
     console.warn(`${LOG_PREFIX} serverURL "${options.serverURL}" is not a URL; the visual editor is off.`)
-    return null
+    return () => {}
   }
+  return onePerPage(window, adminOrigin, () => startVisualEditing(options))
+}
+
+/** Wires bridge + scanner + overlay. Returns its teardown. */
+const startVisualEditing = (options: VisualEditingOptions): (() => void) => {
+  const bridge = new SiteBridge({ draft: options.draft, serverURL: options.serverURL })
   const overlay = new OverlayRenderer()
 
   let editMode = false
