@@ -90,6 +90,8 @@ const edit = createEditable(draft)
 
 Automatic markup also leaves alone everything inside an element you mark. Once you mark `layout` as a container, as above, mark the fields in its sections too. `<EditableBlocks>`, which `init` adds, doesn't count as a hand mark.
 
+Rich text with a block inside it, such as a banner in a post, isn't matched automatically when the block shows words. `check` lists it as not marked: mark it by hand.
+
 On routes the public also loads, such as a layout's header and footer, import `createEditable` from `@strangetech/visual-editor/editable` instead, so those pages load none of the editor.
 
 ### Pages rendered in the browser
@@ -143,7 +145,7 @@ With no options, the editor turns on for every collection and global that has a 
 
 | Option | Default | What it does |
 |---|---|---|
-| `enabled` | `true` | `false` returns your config untouched |
+| `enabled` | `true` | `false` returns your config untouched. The page side stays on: see [Switching it off](#switching-it-off) |
 | `auto` | `true` | Automatic markup for every enabled collection. Globals have none: mark them by hand |
 | `collections`, `globals` | every one with a Live Preview URL | `true`, or `{ auto, blockOps, url }` for a collection and `{ blockOps, url }` for a global. Listing one that has no Live Preview URL throws an error when Payload starts, unless you give its `url` here |
 | `blockOps` | all on | Per collection or global: `{ add, duplicate, move, remove }`, or `false` for none |
@@ -156,6 +158,8 @@ With no options, the editor turns on for every collection and global that has a 
 ## Switching it off
 
 Set `VISUAL_EDITOR=off` in the server's environment and restart. The plugin leaves your config untouched, the page script renders nothing and the section wrapper renders your blocks as they were. It wins over `enabled: true`, so the editor goes off without a code change.
+
+`enabled: false` turns off the admin side only. To turn off the page side too, set `VISUAL_EDITOR=off`.
 
 With the editor on, a crash inside it renders nothing and logs once, and Payload's own edit form keeps working and saving.
 

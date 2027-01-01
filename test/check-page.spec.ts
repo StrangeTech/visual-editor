@@ -209,6 +209,95 @@ describe("check: words a rich text also holds", () => {
   })
 })
 
+// The words a block inside rich text draws are not in the rich text's own plain text, so the whole
+// never equals what the page shows
+describe('check: a rich text with a block inside it', () => {
+  const postFields = [
+    { name: 'content', type: 'richText' },
+    { name: 'summary', type: 'text' },
+    { name: 'image', type: 'upload', relationTo: 'media' },
+  ] as Field[]
+  const p = (text: string) => ({ type: 'paragraph', children: [{ type: 'text', text }] })
+  const banner = { type: 'block', fields: { blockType: 'banner', content: rich('Mind the step') } }
+  const inline = { type: 'inlineBlock', fields: { blockType: 'price' } }
+  const BANNER = '<div class="banner"><div><p>Mind the step</p></div></div>'
+  const run = (children: unknown[], page: string, values: Record<string, unknown> = {}) => {
+    document.body.innerHTML = `<article>${page}</article>`
+    const result = checkPage({
+      auto: true,
+      data: { id: 1, content: { root: { type: 'root', children } }, ...values },
+      doc: document,
+      fields: postFields,
+      isVisible: drawn,
+      scope: SCOPE,
+    })
+    const report = formatCheck([{ ...result, collection: 'posts', id: 1, title: 'A post' }])
+    return { code: report.code, ...Object.fromEntries(result.fields.map((f) => [f.path, f.status])) }
+  }
+  const post = [p('First words'), banner, p('Last words')]
+
+  it('is not marked, and check exits 1, when its own paragraphs are on the page', () => {
+    const page = `<h1>A post</h1><div class="prose"><p>First words</p>${BANNER}<p>Last words</p></div>`
+    expect(run(post, page)).toMatchObject({ code: 1, content: 'not marked' })
+  })
+
+  it('is found when the block is first or last, and when its paragraphs have no element of their own around them', () => {
+    expect(run([banner, p('Only words'), banner], `<div>${BANNER}<p>Only words</p>${BANNER}</div>`)).toMatchObject({
+      code: 1,
+      content: 'not marked',
+    })
+    expect(run(post, `<p>First words</p>${BANNER}<p>Last words</p>`)).toMatchObject({ content: 'not marked' })
+  })
+
+  it('is found when a paragraph itself holds the block', () => {
+    const price = { type: 'paragraph', children: [{ type: 'text', text: 'From ' }, inline, { type: 'text', text: ' a month' }] }
+    expect(run([price], '<div><p>From <b>AED 20</b> a month</p></div>')).toMatchObject({
+      code: 1,
+      content: 'not marked',
+    })
+  })
+
+  it('is not found by words between two blocks alone: any longer sentence could hold them', () => {
+    const between = { type: 'paragraph', children: [inline, { type: 'text', text: 'a month' }, inline] }
+    expect(run([between], '<p>Billed once a month in advance</p>')).toMatchObject({
+      code: 0,
+      content: 'not shown',
+    })
+  })
+
+  it('is not shown when the page lacks any of its own paragraphs, or has them in another order', () => {
+    for (const page of [
+      '<h1>A post</h1>',
+      '<p>First words</p>',
+      `<div>${BANNER}</div>`,
+      '<div><p>Last words</p><p>First words</p></div>',
+      '<h1>A post</h1><div hidden><p>First words</p><p>Last words</p></div>',
+      '<div><p>First words and more</p><p>Last words</p></div>',
+    ]) {
+      expect(run(post, page), page).toMatchObject({ code: 0, content: 'not shown' })
+    }
+  })
+
+  it('is not shown when it holds only blocks: it has no words of its own to find', () => {
+    expect(run([banner], `<div>${BANNER}</div>`)).toMatchObject({ code: 0, content: 'not shown' })
+  })
+
+  it("is found with another field's image marked inside it", () => {
+    const page = `<div><p>First words</p>${BANNER}<img src="/api/media/file/hero.webp" alt="Hero"><p>Last words</p></div>`
+    expect(run(post, page, { image: media })).toMatchObject({
+      content: 'not marked',
+      image: 'marked automatically',
+    })
+  })
+
+  it('no longer hides a field that shows the same words outside it', () => {
+    const body = `<div class="prose"><p>First words</p>${BANNER}<p>Last words</p></div>`
+    const summary = { summary: 'First words' }
+    expect(run(post, `<h2>First words</h2>${body}`, summary)).toMatchObject({ summary: 'not marked' })
+    expect(run(post, body, summary)).toMatchObject({ summary: 'not shown' })
+  })
+})
+
 describe('the report', () => {
   const doc = {
     collection: 'pages',

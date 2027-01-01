@@ -79,7 +79,7 @@ pnpm exec visual-editor check --url http://localhost:3000 --email you@example.co
 
 It signs in as you to read drafts, with the password in `VISUAL_EDITOR_PASSWORD`. The first line (bash or zsh) asks for it without showing it, so it stays out of your shell history. There's no flag for it. Each field is marked by hand, marked automatically, not marked (it shows on the page but can't be clicked), or not shown. `--json` prints the same as JSON. It exits with 0 when it finds nothing unmarked, 1 when anything is not marked or a page couldn't be checked, and 2 when it can't run, for example with no password or a sign-in that fails. It reads each page with jsdom: add it first if the site doesn't have it (`pnpm add -D jsdom`). Payload's website template has it.
 
-On a fresh website template the pages come out clean. Its three posts don't: each post's title and SEO title are the same words, and its hero image is its SEO image, so the editor can't tell which is which and marks neither. Mark the post's title and image by hand with `createEditable` if your editors need them.
+On a fresh website template the pages come out clean. Its three posts don't: each post's title and SEO title are the same words, and its hero image is its SEO image, so the editor can't tell which is which and marks neither. Each post's body holds a banner, and rich text with a block inside it isn't matched when the block shows words. So `check` lists those fields as not marked and exits with 1. Mark the post's title, image and body by hand with `createEditable` if your editors need them.
 
 ## Switching it off
 

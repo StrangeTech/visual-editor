@@ -52,6 +52,35 @@ export function lexicalText(value: unknown): null | string {
   return walk(root)
 }
 
+/** Lexical nodes with neither text nor children that draw no words. */
+const WORDLESS_NODES = new Set(['horizontalrule', 'linebreak', 'tab'])
+
+/**
+ * The words of Lexical JSON that holds something drawing words of its own (a block, an inline block,
+ * an upload's caption), which `lexicalText` leaves out: for each paragraph, heading or list with
+ * words, its text without whitespace, cut where such a node stands in it. Null when it holds none.
+ */
+export function lexicalParts(value: unknown): null | string[][] {
+  const root = isObject(value) && isObject(value.root) ? value.root : null
+  if (!root || !Array.isArray(root.children)) return null
+  let holds = false
+  const parts = root.children.map((child: unknown) => {
+    const cuts = ['']
+    const walk = (node: unknown): void => {
+      if (!isObject(node)) return
+      if (typeof node.text === 'string') cuts[cuts.length - 1] += compactText(node.text)
+      else if (Array.isArray(node.children)) node.children.forEach(walk)
+      else if (!WORDLESS_NODES.has(String(node.type))) {
+        holds = true
+        cuts.push('')
+      }
+    }
+    walk(child)
+    return cuts
+  })
+  return holds ? parts.filter((cuts) => cuts.some(Boolean)) : null
+}
+
 /**
  * The key of an image URL: its decoded path. `next/image` URLs (`/_next/image?url=…`) give the
  * path of the image they wrap. The host is left out, so absolute and relative URLs of one file match.
