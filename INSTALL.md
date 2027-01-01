@@ -63,6 +63,11 @@ With the site running, `check` lists each page's fields by whether an editor can
 
 ```
 read -rs VISUAL_EDITOR_PASSWORD && export VISUAL_EDITOR_PASSWORD
+```
+
+Type your password and press Enter, then run the check:
+
+```
 pnpm exec visual-editor check --url http://localhost:3000 --email you@example.com
 ```
 

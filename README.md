@@ -40,10 +40,15 @@ The full guide, with npm, upgrading and removing it, is in [INSTALL.md](INSTALL.
 
 On a site built like Payload's website template, the editor finds the one element that shows each field's value and makes it clickable. It marks only what it's sure of: words that show twice, or an element that shows two fields, are left alone. A click opens a field it marked; typing on the page needs a hand mark.
 
-To see what it found, run `check` against the running site. It signs in as you, and the first line (bash or zsh) asks for your password without showing it or keeping it in your shell history:
+To see what it found, run `check` against the running site. It signs in as you, so give the shell your password first. This line (bash or zsh) reads it without showing it or keeping it in your shell history:
 
 ```
 read -rs VISUAL_EDITOR_PASSWORD && export VISUAL_EDITOR_PASSWORD
+```
+
+Type your password and press Enter, then run the check:
+
+```
 pnpm exec visual-editor check --url http://localhost:3000 --email you@example.com
 ```
 
