@@ -95,7 +95,7 @@ With the site running, it lists each page's fields: marked by hand, marked autom
 ## On the page, in edit mode
 
 - One click on a marked field opens it: a popover under the field in the full-screen view, the field focused in the side form in the edit view (its row expanded).
-- One click on a section's own space selects it.
+- One click on a section's own space selects it, and in the full-screen view opens it in the panel. Focus stays on the page, so its shortcuts act on that section. The arrow keys step through the page's fields and sections, and a section they reach opens the same way. Enter opens the selected section in the panel, in place of any row of it that is open there, and moves focus to the section's first field.
 - A double-click on a plain text field types it on the page; rich text opens its popover.
 - Links and buttons never act. A click on a link inside a marked region opens the link's field.
 - Alt/Option + click goes through to the page. Chromium downloads the target of a plain Alt+click, so the SDK cancels that and follows the link itself: a same-origin address loads in the preview frame, an external one opens in a new tab (most sites refuse to be framed, and leaving would end the editing session). Other schemes (`mailto:`, `tel:`) go to the browser.

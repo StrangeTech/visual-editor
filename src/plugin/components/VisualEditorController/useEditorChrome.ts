@@ -37,6 +37,7 @@ export const useEditorChrome = ({
   send: Send
 }) => {
   const [outline, setOutline] = useState<null | PveOutline>(null)
+  const latestOutline = useRef<null | PveOutline>(null)
 
   const chrome = useMemo<PveChrome>(
     () => ({
@@ -63,6 +64,7 @@ export const useEditorChrome = ({
 
   const onOutline = useCallback((payload: unknown): void => {
     if (isOutline(payload)) {
+      latestOutline.current = payload
       setOutline(payload)
     }
   }, [])
@@ -84,6 +86,8 @@ export const useEditorChrome = ({
     /** The chrome to put in each hello, read when the session starts. */
     currentChrome: () => chromeRef.current,
     editField,
+    /** The page's last report as it arrived, drawn or not: for a message that comes after it. */
+    latestOutline: () => latestOutline.current,
     onOutline,
     outline,
     sectionAction,

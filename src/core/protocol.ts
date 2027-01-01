@@ -315,7 +315,13 @@ export type PveMessagePayloads = {
   reveal: { path: string; regionId: string; scope: string }
   /** An action on a whole section from the admin's rail or dock. `toIndex` goes with `move-to`. */
   'section-action': { action: PveSectionAction; path: string; toIndex?: number }
-  select: { path: string; regionId: string; scope: string } & PveRegionGeometry
+  /** `keyboard`: opened with Enter, so focus goes on to the section's fields. */
+  select: {
+    keyboard?: true
+    path: string
+    regionId: string
+    scope: string
+  } & PveRegionGeometry
   /** Select a section from the admin (the rail), scrolling it into view. */
   'select-section': { path: string }
   /**

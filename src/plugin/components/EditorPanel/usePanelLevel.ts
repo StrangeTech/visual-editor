@@ -65,6 +65,9 @@ export const usePanelLevel = ({
     setFocus({ request: ++focusSeq.current, target })
   }, [])
 
+  /** Calls off a focus that hasn't arrived yet. */
+  const dropFocus = useCallback(() => setFocus(null), [])
+
   const stackRef = useRef(stack)
   stackRef.current = stack
 
@@ -95,6 +98,18 @@ export const usePanelLevel = ({
       requestFocus({ field: true })
     },
     [levelFor, requestFocus],
+  )
+
+  /**
+   * Opens a section and leaves focus where it is, on the page the editor clicked: Cmd/Ctrl+C and V
+   * act there. Focus still on its way to another section's field is called off.
+   */
+  const showSection = useCallback(
+    (path: string) => {
+      setStack([PAGE, levelFor('section', path)])
+      dropFocus()
+    },
+    [dropFocus, levelFor],
   )
 
   /**
@@ -250,6 +265,7 @@ export const usePanelLevel = ({
   return useMemo(
     () => ({
       back,
+      dropFocus,
       focus,
       level: stack[stack.length - 1]!,
       openAdded,
@@ -259,9 +275,23 @@ export const usePanelLevel = ({
       openSettings,
       requestFocus,
       sectionOf,
+      showSection,
       stack,
     }),
-    [back, focus, openAdded, openPath, openRow, openSection, openSettings, requestFocus, sectionOf, stack],
+    [
+      back,
+      dropFocus,
+      focus,
+      openAdded,
+      openPath,
+      openRow,
+      openSection,
+      openSettings,
+      requestFocus,
+      sectionOf,
+      showSection,
+      stack,
+    ],
   )
 }
 

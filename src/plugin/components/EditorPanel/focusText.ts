@@ -9,7 +9,9 @@ const TEXT =
  * it), so until the editor presses a key or clicks, or `timeoutMs` passes, focus moves up to a text
  * field that turns up above the one it is on. The control that added the row (a picker card, an Add
  * button) goes meanwhile, leaving focus on nothing; focus anywhere outside `within` means the
- * editor chose something else, and it stops.
+ * editor chose something else, and it stops. So does focus going back to where it started once a
+ * field has had it: after a paste made on the page that is the preview frame, whose clicks and keys
+ * this document never hears.
  */
 export const focusFirstTextWhenReady = (
   root: HTMLElement,
@@ -20,6 +22,7 @@ export const focusFirstTextWhenReady = (
   const doc = root.ownerDocument
   const startedOn = doc.activeElement
   let done = false
+  let focused = false
   let observer: MutationObserver | null = null
   let timer: null | ReturnType<typeof setTimeout> = null
 
@@ -43,7 +46,7 @@ export const focusFirstTextWhenReady = (
     const elsewhere =
       active !== null &&
       active !== doc.body &&
-      active !== startedOn &&
+      (focused || active !== startedOn) &&
       active.isConnected &&
       !within.contains(active)
     if (elsewhere) {
@@ -55,6 +58,7 @@ export const focusFirstTextWhenReady = (
     )
     if (field && active !== field) {
       field.focus({ preventScroll: false })
+      focused ||= doc.activeElement === field
     }
   }
 

@@ -519,7 +519,11 @@ export const createSelection = ({
   }
 
   /** Ask the admin to edit the region, then lock it: the message goes first, so the field opens at once. */
-  const sendSelect = (region: ScannedRegion, point?: { x: number; y: number }): void => {
+  const sendSelect = (
+    region: ScannedRegion,
+    point?: { x: number; y: number },
+    keyboard?: true,
+  ): void => {
     const target = actionsOnPage()
       ? // Rows stand in for their leaves: the tag stays on the section with its actions
         (rowRegionFor(region) ?? region)
@@ -532,6 +536,7 @@ export const createSelection = ({
     }
     const rect = region.element.getBoundingClientRect()
     bridge.send('select', {
+      ...(keyboard ? { keyboard } : {}),
       path: region.path,
       point,
       rect: { height: rect.height, width: rect.width, x: rect.left, y: rect.top },
@@ -854,7 +859,7 @@ export const createSelection = ({
         // Refused (a field the page couldn't yet tell isn't text): opened, as any other
         inline.request(target, null, () => sendSelect(target, anchorNear(target.element)))
       } else {
-        sendSelect(locked, anchorNear(locked.element))
+        sendSelect(locked, anchorNear(locked.element), true)
       }
     }
   }
