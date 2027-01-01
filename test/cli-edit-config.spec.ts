@@ -311,4 +311,87 @@ export default function Page(page) {
       expect(result.message).toContain('<EditableBlocks doc={page} path="layout">')
     }
   })
+
+  /** A route whose document comes from `query`, drawn from `post`. */
+  const from = (query: string, body = 'const post = await queryPost(slug)'): string =>
+    `import { RenderBlocks } from '@/blocks/RenderBlocks'
+import { getPayload } from 'payload'
+import { cache } from 'react'
+
+export default async function Page({ params }) {
+  const { slug } = await params
+  ${body}
+  return <article><RenderBlocks blocks={post.layout} /></article>
+}
+
+${query}
+`
+  const find = (args: string, method = 'find'): string => `payload.${method}({ ${args} })`
+  const cached = (collection: string): string => `const queryPost = cache(async (slug: string) => {
+  const payload = await getPayload({ config })
+  const result = await ${find(`collection: '${collection}', where: { slug: { equals: slug } }`)}
+  return result.docs?.[0] || null
+})`
+
+  it('names the collection the route reads its document from, when that is not pages', () => {
+    const reads: Record<string, string> = {
+      "the website template's cached query": from(cached('posts')),
+      'a function declaration and findByID': from(`async function queryPost(id: string) {
+  return payload.findByID({ collection: 'posts', id })
+}`),
+      'destructured docs': from('', `const { docs } = await ${find("collection: 'posts'")}\n  const post = docs[0]`),
+      'a destructured first document': from('', `const { docs: [post] } = await ${find("collection: 'posts'")}`),
+      'every return of the query': from(`const queryPost = async (slug: string) => {
+  if (!slug) return null
+  if (slug === 'latest') return (await ${find("collection: 'posts', limit: 1")}).docs.at(0)
+  return (await ${find("collection: 'posts'")}).docs[0]
+}`),
+      "the document's own type": from(
+        '',
+        `let post: RequiredDataFromCollectionSlug<'posts'> | null\n  post = await queryPost(slug)`,
+      ),
+    }
+    for (const [name, source] of Object.entries(reads)) {
+      const result = wrapRenderBlocks(ts, 'page.tsx', source)
+      expect(result.text, name).toContain('<EditableBlocks collection="posts" doc={post} path="layout">')
+      expect(result.note, name).toBeUndefined()
+      expect(syntaxErrors(ts, 'page.tsx', result.text), name).toEqual([])
+    }
+  })
+
+  it('writes no collection for pages, its default, and asks nothing', () => {
+    const result = wrapRenderBlocks(ts, 'page.tsx', from(cached('pages')))
+    expect(result.text).toContain('<EditableBlocks doc={post} path="layout">')
+    expect(result.note).toBeUndefined()
+  })
+
+  it("asks for the collection in one line, and writes none, when the route doesn't say", () => {
+    const reads: Record<string, string> = {
+      'an imported query': `import { queryPost } from '@/queries'\n${from('')}`,
+      'a collection passed in': from(`const queryPost = (collection: string) => ${find('collection')}`),
+      'two collections': from(`const queryPost = async (slug: string) => {
+  if (slug === 'home') return (await ${find("collection: 'pages'")}).docs[0]
+  return (await ${find("collection: 'posts'")}).docs[0]
+}`),
+      // The route names a collection, but not as the one its document is from
+      'another query beside an imported one': from(
+        'const tags = ' + find("collection: 'tags'"),
+      ),
+      "another document's field": from(
+        '',
+        `const { docs } = await ${find("collection: 'posts'")}\n  const post = docs[0].landingPage`,
+      ),
+      'a second value it may hold': from(
+        cached('posts'),
+        'let post = await queryPost(slug)\n  if (!post) post = fallbackPage',
+      ),
+    }
+    for (const [name, source] of Object.entries(reads)) {
+      const result = wrapRenderBlocks(ts, 'page.tsx', source)
+      expect(result.changed, name).toBe(true)
+      expect(result.text, name).toContain('<EditableBlocks doc={post} path="layout">')
+      expect(result.note, name).toContain('collection="posts"')
+      expect(result.note, name).not.toContain('\n')
+    }
+  })
 })

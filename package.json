@@ -1,6 +1,6 @@
 {
   "name": "@strangetech/visual-editor",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "license": "MIT",
   "description": "Click-to-edit for Payload CMS Live Preview: edit text, images, links and sections on the page.",
   "keywords": [

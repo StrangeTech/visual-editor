@@ -98,6 +98,8 @@
   height: var(--pve-bar-h);
   padding: 0 12px;
   position: relative;
+  /* At 1024px and below Payload pulls its controls up by the height of a row this bar doesn't have */
+  top: 0;
   z-index: 30;
 }
 
@@ -109,6 +111,8 @@
   align-items: center;
   color: var(--pve-dark);
   display: flex;
+  /* Payload stacks its controls in a column at 1024px and below */
+  flex-direction: row;
   font-family: var(--pve-ui);
   font-size: 13px;
   gap: 10px;
@@ -125,6 +129,12 @@
 .pve-shell .doc-controls__controls,
 .pve-shell .pve-chrome {
   display: contents;
+}
+
+/* Payload's fades over its scrolling controls at 1024px and below: nothing scrolls in this bar */
+.pve-shell .doc-controls__meta::after,
+.pve-shell .doc-controls__controls::after {
+  content: none;
 }
 
 /* Last modified, created and the autosave line: the status says what matters. What changed is

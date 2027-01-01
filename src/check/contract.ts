@@ -14,6 +14,7 @@ import {
   autoValuesFromData,
   compactText,
   isLinkGroup,
+  lexicalParts,
   lexicalText,
   normalizeText,
   partOfRichText,
@@ -235,6 +236,55 @@ export function mismatch(el: Element, value: unknown): null | string {
 
 // --- `visual-editor check`: each field's status on a document's page ---
 
+/** Whether `text` is a paragraph's words, with anything at all where a block stands in it. */
+const showsPart = (text: string, cuts: string[]): boolean => {
+  const first = cuts[0]!
+  const last = cuts[cuts.length - 1]!
+  if (cuts.length === 1) return text === first
+  // With a block at both ends, any longer sentence could hold the words between them
+  if (!first && !last) return false
+  if (!text.startsWith(first) || !text.endsWith(last)) return false
+  let at = first.length
+  for (const cut of cuts.slice(1, -1)) {
+    const found = text.indexOf(cut, at)
+    if (found === -1) return false
+    at = found + cut.length
+  }
+  return at + last.length <= text.length
+}
+
+/**
+ * Where a rich text that holds blocks shows, or nothing. The words its blocks draw aren't in its own
+ * text, so no element equals the whole: it shows where every one of its own paragraphs has an
+ * element, in order. Of several such places, the ones closest together.
+ */
+const placesOfParts = (parts: string[][], elements: Element[]): Element[] => {
+  const words = new Map(elements.map((el) => [el, compactText(el.textContent ?? '')]))
+  const shownBy = parts.map((cuts) => {
+    const all = elements.filter((el) => showsPart(words.get(el)!, cuts))
+    return all.filter((el) => !all.some((other) => other !== el && el.contains(other)))
+  })
+  const isAfter = (el: Element, other: Element): boolean =>
+    Boolean(other.compareDocumentPosition(el) & 4) && !other.contains(el)
+  const places = (shownBy[0] ?? []).flatMap((first) => {
+    const place = [first]
+    for (const candidates of shownBy.slice(1)) {
+      const next = candidates.find((el) => isAfter(el, place[place.length - 1]!))
+      if (!next) return []
+      place.push(next)
+    }
+    let around: Element | null = first
+    while (around && !place.every((el) => around!.contains(el))) around = around.parentElement
+    return [{ around, place }]
+  })
+  return places
+    .filter(
+      ({ around }) =>
+        !places.some((other) => other.around !== around && around?.contains(other.around)),
+    )
+    .flatMap(({ place }) => place)
+}
+
 export type FieldStatus = 'marked automatically' | 'marked by hand' | 'not marked' | 'not shown'
 
 export type PageCheck = {
@@ -247,7 +297,8 @@ export type PageCheck = {
  * Checks one document's page, parsed with no layout (`check` uses jsdom): runs automatic markup
  * over it as the page script would (when `auto`), then gives each field of the contract its
  * status. A field is "not marked" when an element on the page shows exactly its text, rich text,
- * link label or image but nothing marks it: an editor sees it and can't click it.
+ * link label or image but nothing marks it: an editor sees it and can't click it. So is a rich text
+ * that holds blocks, when its own paragraphs are on the page.
  */
 export function checkPage({
   auto,
@@ -326,14 +377,14 @@ export function checkPage({
   const richShownAt = new Map(
     richTexts.map((rich) => {
       const words = compactText(rich.text)
-      return [
-        rich,
-        drawn.filter(
-          (el) =>
-            el.getAttribute(PVE_ATTR.field) === rich.path ||
-            compactText(el.textContent ?? '') === words,
-        ),
-      ] as const
+      const whole = drawn.filter(
+        (el) =>
+          el.getAttribute(PVE_ATTR.field) === rich.path ||
+          compactText(el.textContent ?? '') === words,
+      )
+      if (whole.length > 0) return [rich, whole] as const
+      const parts = lexicalParts(valueAt(data, rich.path))
+      return [rich, parts ? placesOfParts(parts, drawn) : []] as const
     }),
   )
   const shown = (path: string, value: unknown): boolean => {
@@ -355,7 +406,10 @@ export function checkPage({
     const rich = lexicalText(value)
     if (rich !== null) {
       const words = compactText(rich)
-      return Boolean(words) && own.some((el) => compactText(el.textContent ?? '') === words)
+      if (!words) return false
+      if (own.some((el) => compactText(el.textContent ?? '') === words)) return true
+      const parts = lexicalParts(value)
+      return parts !== null && placesOfParts(parts, own).length > 0
     }
     if (isLinkValue(value)) {
       const label = normalizeText(value.label ?? '')

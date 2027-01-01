@@ -19,7 +19,7 @@ A site regenerates its import map (`payload generate:importmap`) after the plugi
 
 A site installs the package from npm and runs `visual-editor init`: [INSTALL.md](INSTALL.md). Installs read `dist`, while the unit tests here read `src`.
 
-Such a site loads the page SDK with `<VisualEditorScript />` in its root layout, a server component that renders a script tag for `/api/visual-editor/sdk.js` in draft mode only. The plugin serves that script, which the build bundles with esbuild. From `src` the endpoint answers 404: a site that uses the sources loads the SDK through `<VisualEditing>` instead.
+Such a site loads the page SDK with `<VisualEditorScript />` in its root layout, a server component that renders a script tag for `/api/visual-editor/sdk.js` in draft mode only. The plugin serves that script, which the build bundles with esbuild. From `src` the endpoint answers 404: a site that uses the sources loads the SDK through `<VisualEditing>` instead. With both on a page, the first to start runs and the other waits, and takes over if the first is torn down (`src/core/onePerPage.ts`). That holds for starts with the same admin address. One given another `serverURL` runs beside it, since only the one with the right address ever connects.
 
 ## Marking up a page
 
@@ -82,7 +82,7 @@ import { EditableBlocks } from '@strangetech/visual-editor/editable'
 </EditableBlocks>
 ```
 
-`<EditableBlocks>` renders a `display: contents` element in draft mode with the editor on, and the children unchanged otherwise. A site whose CSS picks its blocks as direct children of the article (`article > div`, Tailwind `space-y-*`) can look different in the editor. `visual-editor init` adds it to a route shaped like Payload's website template, and prints the lines to add by hand otherwise.
+`<EditableBlocks>` renders a `display: contents` element in draft mode with the editor on, and the children unchanged otherwise. A site whose CSS picks its blocks as direct children of the article (`article > div`, Tailwind `space-y-*`) can look different in the editor. `visual-editor init` adds it to a route shaped like Payload's website template, and prints the lines to add by hand otherwise. `collection` defaults to `pages`; `init` follows the document back to its `payload.find` or `findByID` in the file (`src/cli/documentCollection.ts`) and writes any other collection it is certain of, or prints a line asking for it.
 
 ## `visual-editor check`
 
@@ -95,7 +95,7 @@ With the site running, it lists each page's fields: marked by hand, marked autom
 ## On the page, in edit mode
 
 - One click on a marked field opens it: a popover under the field in the full-screen view, the field focused in the side form in the edit view (its row expanded).
-- One click on a section's own space selects it.
+- One click on a section's own space selects it, and in the full-screen view opens it in the panel. Focus stays on the page, so its shortcuts act on that section. The arrow keys step through the page's fields and sections, and a section they reach opens the same way. Enter opens the selected section in the panel, in place of any row of it that is open there, and moves focus to the section's first field.
 - A double-click on a plain text field types it on the page; rich text opens its popover.
 - Links and buttons never act. A click on a link inside a marked region opens the link's field.
 - Alt/Option + click goes through to the page. Chromium downloads the target of a plain Alt+click, so the SDK cancels that and follows the link itself: a same-origin address loads in the preview frame, an external one opens in a new tab (most sites refuse to be framed, and leaving would end the editing session). Other schemes (`mailto:`, `tel:`) go to the browser.

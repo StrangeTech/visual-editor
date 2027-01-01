@@ -124,6 +124,7 @@ const INBOUND: Record<string, Check> = {
   reveal: regionRef,
   select: (value) =>
     regionRef(value) &&
+    optional(oneOf(true))((value as Record<string, unknown>).keyboard) &&
     optional(shape({ x: isNumber, y: isNumber }))((value as Record<string, unknown>).point) &&
     optional(shape({ height: isNumber, width: isNumber, x: isNumber, y: isNumber }))(
       (value as Record<string, unknown>).rect,

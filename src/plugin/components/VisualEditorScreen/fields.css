@@ -15,6 +15,13 @@
   --pve-col-gap: 12px;
 }
 
+/* Payload keeps the rich text toolbar below its own document controls, 56px down. There are none in
+   here, and that far down it covers the first line. */
+.pve-popover__body,
+.pve-panel__body {
+  --doc-controls-height: 0px;
+}
+
 /* The panel's own gutter, in place of Payload's 60px: its body pads the fields, so a full-width
    tab or group doesn't bleed past it */
 .pve-panel__body {

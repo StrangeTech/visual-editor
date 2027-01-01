@@ -62,6 +62,15 @@ describe('pathFromFormElement', () => {
     expect(pathFromFormElement(document.querySelector('i')!)).toBe('layout.1.body')
   })
 
+  it("isn't stopped by a form holding inputs named id", () => {
+    document.body.innerHTML =
+      '<div id="field-layout"><form><input name="id" /><input name="id" /><button></button></form></div>'
+    // A browser answers `form.id` with those inputs; jsdom doesn't
+    const form = document.querySelector('form')!
+    Object.defineProperty(form, 'id', { value: form.querySelectorAll('input') })
+    expect(pathFromFormElement(document.querySelector('button')!)).toBe('layout')
+  })
+
   it('returns null outside any field wrapper', () => {
     document.body.innerHTML = '<div><button></button></div>'
     expect(pathFromFormElement(document.querySelector('button')!)).toBeNull()

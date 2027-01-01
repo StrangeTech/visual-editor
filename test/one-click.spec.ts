@@ -93,6 +93,20 @@ describe('one click on the page', () => {
     })
   })
 
+  it('only Enter on a selected section says it came from the keyboard', () => {
+    // The full-screen view, where a click on a section opens it in the panel
+    sendFromAdmin('chrome', { actionsOnPage: false, bottomInset: 0, scale: 1 })
+    post.mockClear()
+    const section = el('[data-pve-field="layout.0"]')
+    click(section)
+    expect(outgoing(post).at(-1)!.payload).not.toHaveProperty('keyboard')
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }),
+    )
+    expect(types(post)).toEqual(['payload-visual-editor:select', 'payload-visual-editor:select'])
+    expect(outgoing(post).at(-1)!.payload).toMatchObject({ keyboard: true, path: 'layout.0' })
+  })
+
   it('a double-click sends what one click sends, and asks to type the field', () => {
     const heading = el('[data-pve-field="layout.0.heading"]')
     click(heading)

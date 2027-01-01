@@ -5,9 +5,17 @@
  */
 import type * as TS from 'typescript'
 
+import { checkerFor, documentCollection } from './documentCollection'
+
 export type TypeScript = typeof TS
 
-export type EditResult = { changed: boolean; message: string; text: string }
+export type EditResult = {
+  changed: boolean
+  message: string
+  /** One line for the developer to act on: what the edit couldn't tell from the file. */
+  note?: string
+  text: string
+}
 
 export const PLUGIN_IMPORT = '@strangetech/visual-editor'
 export const SCRIPT_IMPORT = '@strangetech/visual-editor/editable'
@@ -277,33 +285,8 @@ export const EDITABLE_BLOCKS_SNIPPET = [
   '    <RenderBlocks blocks={page.layout} />',
   '  </EditableBlocks>',
   '  where page is the document the route shows and layout its blocks field.',
+  '  If the document isn\'t in pages, name its collection too: <EditableBlocks collection="posts" …>.',
 ].join('\n')
-
-/**
- * A type checker over this one file, for its binding information: which declaration a name means
- * at a given place. Nothing else is loaded (no lib, no imports), so names from outside the file
- * resolve to their imports or to nothing.
- */
-const checkerFor = (ts: TypeScript, sf: TS.SourceFile): TS.TypeChecker => {
-  const host: TS.CompilerHost = {
-    fileExists: (name) => name === sf.fileName,
-    getCanonicalFileName: (name) => name,
-    getCurrentDirectory: () => '',
-    getDefaultLibFileName: () => 'lib.d.ts',
-    getNewLine: () => '\n',
-    getSourceFile: (name) => (name === sf.fileName ? sf : undefined),
-    readFile: () => undefined,
-    useCaseSensitiveFileNames: () => true,
-    writeFile: () => undefined,
-  }
-  return ts
-    .createProgram({
-      host,
-      options: { jsx: ts.JsxEmit.Preserve, noLib: true, noResolve: true, types: [] },
-      rootNames: [sf.fileName],
-    })
-    .getTypeChecker()
-}
 
 /**
  * The document and field a `blocks={…}` expression reads: `page.layout`, or `layout` from
@@ -348,7 +331,9 @@ const blocksSource = (
  * Wraps the page route's `<RenderBlocks blocks={layout} />` in `<EditableBlocks doc={page}
  * path="layout">`, so the page script can mark each block as a row. Only the website
  * template's shape: one `<RenderBlocks>` in a server module, its `blocks` read from the document
- * (`page.layout`, or `layout` destructured from `page`). Anything else is left as it is, with the
+ * (`page.layout`, or `layout` destructured from `page`). It names the document's collection when
+ * the route says which one that is and it isn't `pages`, the default, and asks for it in a note
+ * when the route doesn't say. Anything else is left as it is, with the
  * lines to add by hand as the message.
  */
 export function wrapRenderBlocks(ts: TypeScript, fileName: string, text: string): EditResult {
@@ -390,7 +375,9 @@ export function wrapRenderBlocks(ts: TypeScript, fileName: string, text: string)
     .split('\n')
     .map((line, i) => (i === 0 ? line : `  ${line}`))
     .join('\n')
-  const open = `<EditableBlocks doc={${source.doc}} path="${source.path}">`
+  const collection = documentCollection(ts, sf, source.doc, element)
+  const named = collection && collection !== 'pages' ? `collection="${collection}" ` : ''
+  const open = `<EditableBlocks ${named}doc={${source.doc}} path="${source.path}">`
   const wrappedText = ownLine
     ? `${open}\n${indent}  ${inner}\n${indent}</EditableBlocks>`
     : `${open}${element.getText(sf)}</EditableBlocks>`
@@ -398,6 +385,11 @@ export function wrapRenderBlocks(ts: TypeScript, fileName: string, text: string)
   return {
     changed: true,
     message: 'wrapped <RenderBlocks> in <EditableBlocks>',
+    ...(collection
+      ? {}
+      : {
+          note: `init can't tell which collection ${source.doc} comes from, and <EditableBlocks> takes it as pages. If it's another, add it: <EditableBlocks collection="posts" …>.`,
+        }),
     text: addNamedImport(ts, fileName, next, 'EditableBlocks', SCRIPT_IMPORT),
   }
 }

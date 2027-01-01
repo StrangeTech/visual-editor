@@ -365,6 +365,25 @@ describe('typing on the page', () => {
     expect(sent(post, 'inline-end')).toHaveLength(1)
   })
 
+  // Only a hello carries the tag's words, so typing never goes on with them in the old language
+  it('a hello in another language ends typing, keeping the text, and the next one uses its words', () => {
+    start()
+    typeInto(editor()!, 'Kept')
+    sendFromAdmin('hello', {
+      ...hello(),
+      strings: { inlineDone: 'gotowe', inlineTyping: 'pisanie' },
+    })
+    expect(editor()).toBeNull()
+    expect(sent(post, 'inline-end')).toEqual([
+      { after: 'Kept', before: HEADING.value, path: 'layout.0.heading' },
+    ])
+    start()
+    expect(editor()).not.toBeNull()
+    expect(overlayRoot().textContent).toContain('pisanie')
+    expect(overlayRoot().textContent).toContain('gotowe')
+    expect(overlayRoot().textContent).not.toContain('typing')
+  })
+
   it('asking for another field ends the one being typed first, so the admin closes it before the next starts', () => {
     start()
     post.mockClear()

@@ -41,8 +41,10 @@ export const pathFromFormElement = (start: Element): null | string => {
     if (attrPath) {
       return attrPath
     }
-    if (element.id.startsWith(FIELD_ID_PREFIX)) {
-      return element.id.slice(FIELD_ID_PREFIX.length).replace(/__/g, '.')
+    // Not `element.id`: a form holding an input named "id" answers that with the input
+    const id = element.getAttribute('id')
+    if (id?.startsWith(FIELD_ID_PREFIX)) {
+      return id.slice(FIELD_ID_PREFIX.length).replace(/__/g, '.')
     }
   }
   return null

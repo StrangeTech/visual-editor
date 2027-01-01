@@ -2,6 +2,7 @@
 
 import type {
   PveMessagePayloads,
+  PveOutline,
   PveRegion,
   PveScopeRef,
   PveSectionAction,
@@ -218,6 +219,8 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
   // The page drops its selection for a moment while it redraws (an autosave's refresh), and picks it
   // up again: only a selection the editor cleared (the page's deselect) counts as a new one after
   const lastSelected = useRef<null | string>(null)
+  // What the page had reported when it cleared its selection: it still names the old section
+  const outlineBeforeDeselect = useRef<null | PveOutline>(null)
   const chromeForHello = useRef<() => PveMessagePayloads['hello']['chrome']>(() => undefined)
 
   const inShell = Boolean(shell) && !inDrawer
@@ -384,14 +387,23 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
       return
     }
     if (inShell) {
-      // A click on a section's own space opens it in the panel, every time; one field
-      // opens its popover
+      // The editor has moved on: a section just added is no longer selected once drawn, and focus
+      // still on its way to a field in the panel is called off
+      addedSection.current = null
+      panel.dropFocus()
+      // A click on a section's own space opens it in the panel, every time, and focus stays on the
+      // page for its shortcuts; Enter there goes on to the section's first field. One field opens
+      // its popover
       if (panel.sectionOf(path) === path) {
         clearPopover()
         // A row the form no longer has opens nothing until the page has rescanned
         const formPath = toFormPath(path)
         if (formPath) {
-          showSection(formPath)
+          if (payload.keyboard) {
+            panel.openSection(formPath)
+          } else {
+            showSection(formPath, true)
+          }
         }
         return
       }
@@ -488,6 +500,7 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
           // The SDK cleared its selection (Escape / click-away / region gone)
           clearPopover()
           lastSelected.current = null
+          outlineBeforeDeselect.current = editorChrome.latestOutline()
           break
         case 'payload-visual-editor:doc-switch-request':
           handleDocSwitch(message.payload.scope, message.payload.path)
@@ -699,10 +712,14 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
 
   // A section the page picked opens in the panel. One the panel already shows, or a row of it,
   // stays as it is.
-  const showSection = (formPath: string): void => {
+  const showSection = (formPath: string, focusStays: boolean): void => {
     const level = panel.level
     if (!('path' in level) || panel.sectionOf(level.path) !== formPath) {
-      panel.openSection(formPath)
+      if (focusStays) {
+        panel.showSection(formPath)
+      } else {
+        panel.openSection(formPath)
+      }
     }
   }
 
@@ -739,20 +756,28 @@ const Controller = ({ auto = false, blockOps, debug }: VisualEditorControllerPro
   useEffect(selectAddedWhenDrawn, [editorChrome.outline])
 
   // The section selected on the page, by its place in the form. A new one opens in the panel:
-  // the end of a field's edit selects its section, and so do the page's arrow keys. A click
-  // on a section's own space comes as its own `select` (handleSelect), so a section clicked again
-  // opens even though the selection never changed.
+  // the end of a field's edit selects its section, and so do the page's arrow keys. Focus on the
+  // page stays there, for the next key. A click on a section's own space comes as its own `select`
+  // (handleSelect), so a section clicked again opens even though the selection never changed. That
+  // click clears the old selection first, and the page reports the new one last: until it does, the
+  // old section doesn't open again.
   const selectedSection = editorChrome.outline?.selected
     ? toFormPath(editorChrome.outline.selected)
     : null
   useEffect(() => {
     const previous = lastSelected.current
-    if (!inShell || !selectedSection || selectedSection === previous || addedSection.current) {
+    if (
+      !inShell ||
+      !selectedSection ||
+      selectedSection === previous ||
+      addedSection.current ||
+      editorChrome.outline === outlineBeforeDeselect.current
+    ) {
       return
     }
     lastSelected.current = selectedSection
-    showSection(selectedSection)
-  }, [inShell, panel, selectedSection])
+    showSection(selectedSection, document.activeElement === iframeRef.current)
+  }, [editorChrome.outline, inShell, panel, selectedSection])
 
   const settings = useMemo(() => pageSettingsFields(schemaFields), [schemaFields])
   const settingsSummary = useMemo(

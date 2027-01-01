@@ -13,6 +13,10 @@ export type SiteBridgeOptions = {
   window?: Window
 }
 
+/** The origin the admin is on: `serverURL`'s, or the page's own. Throws when it isn't a URL. */
+export const adminOriginOf = (serverURL: string | undefined, win: Window): string =>
+  serverURL ? new URL(serverURL).origin : win.location.origin
+
 export type PveMessageHandler = (message: PveMessage) => void
 
 /**
@@ -31,9 +35,7 @@ export class SiteBridge {
 
   constructor(options: SiteBridgeOptions) {
     this.win = options.window ?? window
-    this.adminOrigin = options.serverURL
-      ? new URL(options.serverURL).origin
-      : this.win.location.origin
+    this.adminOrigin = adminOriginOf(options.serverURL, this.win)
     this.draft = options.draft
   }
 
